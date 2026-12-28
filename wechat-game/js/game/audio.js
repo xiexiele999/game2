@@ -1,7 +1,6 @@
 /**
- * js/game/audio.js — 电影级多层合成音效 + 全程动态战斗 BGM（零外部音频文件）
+ * js/game/audio.js — 电影级多层合成音效引擎（零外部音频文件）
  * 架构：振荡器/噪声层 -> 干湿分路 -> 混响/延迟 -> 动态压缩 -> 输出
- * 音乐总线：music（主界面 / 常规战斗）与 bgm（福袋王专属）交叉淡化，互不串音
  * 所有节点均做能力检测与失败降级；低版本基础库无 WebAudioContext 时静默跳过。
  */
 var adapter = require('../platform/platform.js');
@@ -11,42 +10,11 @@ var actx = null;
 var muted = false;
 var suspended = false;
 var bus = null;
-var musicFrame = 0;   // 常规战斗曲步进计数
-var menuStep = 0;     // 主界面氛围步进计数
-var musicState = 'off'; // off | menu | play | boss
-var prevMusicState = 'play';
-var danger = false;
+var musicFrame = 0;
 var bossMode = false;
 var bossStep = 0;
 var bossIntensity = 0;
-
-// 全程音乐统一 D 羽调式（D F G A C），112.5 BPM（8 帧/步，16 步/小节，4 小节一乐句）
-// 与福袋王主题同调同速，切换时节奏不断、情绪连贯
-var MAIN_BASS = [73.42, 65.41, 58.27, 55.00]; // D2 / C2 / Bb1 / A1
-var MAIN_SHIFT = [0, -2, -4, -5];             // 每小节琶音随和声下移半音
-var MAIN_CHORDS = [
-  [146.83, 220.00, 293.66], // Dm
-  [130.81, 196.00, 261.63], // C
-  [116.54, 174.61, 233.08], // Bb
-  [110.00, 164.81, 220.00]  // Am
-];
-// 四小节主旋律：A 段蓄势 -> A' 推进 -> B 段副歌上扬 -> B' 半音张力收束
-var MAIN_LEAD = [
-  [440.00, 0, 523.25, 587.33, 0, 523.25, 440.00, 392.00,
-   349.23, 0, 392.00, 440.00, 523.25, 0, 587.33, 0],
-  [523.25, 0, 587.33, 659.25, 0, 587.33, 523.25, 440.00,
-   392.00, 0, 440.00, 523.25, 587.33, 0, 440.00, 0],
-  [587.33, 0, 659.25, 698.46, 587.33, 0, 523.25, 587.33,
-   698.46, 0, 880.00, 783.99, 698.46, 659.25, 587.33, 554.37],
-  [523.25, 0, 587.33, 698.46, 0, 659.25, 587.33, 523.25,
-   440.00, 0, 523.25, 587.33, 659.25, 554.37, 587.33, 0]
-];
-// 16 分国风五声琶音（紧张推进层）
-var MAIN_ARP = [
-  293.66, 349.23, 440.00, 587.33, 440.00, 349.23, 293.66, 349.23,
-  440.00, 523.25, 587.33, 698.46, 587.33, 523.25, 440.00, 349.23
-];
-var MENU_NOTES = [293.66, 349.23, 440.00, 392.00, 349.23, 293.66, 261.63, 220.00];
+var PENTA = [130.81, 146.83, 164.81, 196.00, 220.00, 261.63]; // C 宫五声音阶（低音区）
 
 // 福袋王专属战斗 BGM：D 羽调式 16 步主题，半音张力音收束回主音，国潮大片压迫感
 var BOSS_LEAD = [
@@ -69,30 +37,9 @@ function init() {
   return !!actx;
 }
 
-function rampGain(g, target, dur) {
-  if (!g || !g.gain) return;
-  var t = (actx && actx.currentTime) || 0;
-  try {
-    if (typeof g.gain.cancelScheduledValues === 'function') g.gain.cancelScheduledValues(t);
-    if (typeof g.gain.setValueAtTime === 'function') g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), t);
-    if (typeof g.gain.linearRampToValueAtTime === 'function') g.gain.linearRampToValueAtTime(Math.max(0.0001, target), t + dur);
-    else g.gain.value = Math.max(0.0001, target);
-  } catch (e) { g.gain.value = Math.max(0.0001, target); }
-}
-
-function syncChannels(dur) {
-  var b = bus;
-  if (!b) return;
-  var d = dur === undefined ? 0.35 : dur;
-  var m = musicState === 'menu' ? 0.55 : (musicState === 'play' ? 0.92 : 0.0001);
-  var g = musicState === 'boss' ? 0.95 : 0.0001;
-  rampGain(b.music, m, d);
-  rampGain(b.bgm, g, d);
-}
-
 function setupBus(a) {
   if (bus) return bus;
-  bus = { master: null, dry: null, wet: null, music: null, bgm: null };
+  bus = { master: null, dry: null, wet: null, bgm: null };
   try {
     var master = a.createGain();
     master.gain.value = 0.82;
@@ -160,29 +107,20 @@ function setupBus(a) {
         }
       } catch (e2) {}
     }
-    // 常规 BGM 通道与主界面氛围共用；Boss 通道独立，实现交叉淡化
-    var music = a.createGain();
-    music.gain.value = 0.0001;
-    music.connect(dry);
-    var musicSend = a.createGain();
-    musicSend.gain.value = 0.32;
-    music.connect(musicSend);
-    musicSend.connect(wet);
-
+    // Boss BGM 独立通道：淡入/淡出不影响音效与常规氛围层
     var bgm = a.createGain();
     bgm.gain.value = 0.0001;
     bgm.connect(dry);
-    var bgmSend = a.createGain();
-    bgmSend.gain.value = 0.42;
-    bgm.connect(bgmSend);
-    bgmSend.connect(wet);
-
+    if (typeof a.createGain === 'function') {
+      var bgmSend = a.createGain();
+      bgmSend.gain.value = 0.42;
+      bgm.connect(bgmSend);
+      bgmSend.connect(wet);
+    }
     bus.master = master;
     bus.dry = dry;
     bus.wet = wet;
-    bus.music = music;
     bus.bgm = bgm;
-    syncChannels(0.02);
   } catch (e) {
     bus = null;
   }
@@ -219,10 +157,6 @@ function connectOut(a, node, wetAmount, channel) {
   var b = bus || setupBus(a);
   if (channel === 'bgm' && b && b.bgm) {
     try { node.connect(b.bgm); } catch (e) {}
-    return;
-  }
-  if (channel === 'music' && b && b.music) {
-    try { node.connect(b.music); } catch (e) {}
     return;
   }
   if (!b || !b.dry) {
@@ -350,15 +284,6 @@ function brass(a, at, freqs, dur, vol, wet, channel) {
 }
 
 var sfx = {
-  // 开局冲刺：定音鼓 + 上行噪声 riser + 铜管点亮
-  start: function () {
-    var a = ready(); if (!a) return;
-    var t = a.currentTime || 0;
-    impact(a, t, 130, 36, 0.48, 0.18);
-    noise(a, { at: t, dur: 0.42, vol: 0.07, filter: 'bandpass', ff0: 420, ff1: 4200, q: 0.7, attack: 0.24, wet: 0.4 });
-    brass(a, t + 0.12, [146.83, 220.00, 293.66], 0.62, 0.022, 0.5);
-  },
-
   // 金针发射：金属锐响 + 空气撕裂 + 低频托底
   shoot: function () {
     var a = ready(); if (!a) return;
@@ -451,109 +376,6 @@ var sfx = {
   }
 };
 
-/** 关卡强度分层：1 关建立律动，2 关加旋律，3~4 关全配器，6 关起满编 */
-function musicTier(level) {
-  var lv = Math.max(1, level || 1);
-  if (lv <= 1) return 0;
-  if (lv === 2) return 1;
-  if (lv <= 4) return 2;
-  return 3;
-}
-
-/** 常规战斗 BGM：4 小节乐句，鼓组 + 脉冲贝斯 + 国风琶音 + 双振荡器主旋律 + 切分和弦 + riser */
-function updateMainMusic(a, level) {
-  var tier = musicTier(level);
-  var ch = 'music';
-  var t = a.currentTime || 0;
-  var s = musicFrame % 16;
-  var bar = Math.floor(musicFrame / 16) % MAIN_LEAD.length;
-  var root = MAIN_BASS[bar];
-  var shift = Math.pow(2, MAIN_SHIFT[bar] / 12);
-  var phraseStart = (musicFrame % 64 === 0);
-
-  // 底鼓：四拍落地，高阶补双踩与切分，营造冲刺感
-  if (s % 4 === 0) {
-    impact(a, t, 142, 34, 0.28, (s === 0 ? 0.16 : 0.13), ch);
-  } else if ((tier >= 2 && s === 14) || (danger && s === 7)) {
-    impact(a, t, 128, 36, 0.20, 0.085, ch);
-  }
-  // 乐句头 Crash：每 4 小节一次重音推进
-  if (phraseStart && tier >= 1) {
-    noise(a, { at: t, dur: 0.55, vol: 0.055, filter: 'highpass', ff0: 4800, ff1: 2200, wet: 0.5, channel: ch });
-    impact(a, t, 155, 38, 0.44, 0.19, ch);
-  }
-  // 军鼓 / 拍手：2、4 拍
-  if (tier >= 1 && (s === 4 || s === 12)) {
-    noise(a, { at: t, dur: 0.13, vol: 0.058, filter: 'bandpass', ff0: 2200, ff1: 650, q: 0.9, channel: ch });
-    tone(a, { at: t, f0: 190, f1: 110, dur: 0.09, vol: 0.04, type: 'triangle', channel: ch });
-  }
-  // 踩镲：低阶 8 分，高阶 16 分，残血加密重音
-  if (tier >= 2 || danger || s % 2 === 0) {
-    var hatVol = s % 4 === 0 ? 0.018 : (s % 2 === 0 ? 0.013 : 0.008);
-    noise(a, { at: t, dur: (s === 6 || s === 14) ? 0.09 : 0.032,
-      vol: hatVol, filter: 'highpass', ff0: 6200, channel: ch });
-  }
-  // 脉冲贝斯：根音下潜 + 锯齿滤波，高阶每步八度弹跳
-  if (s % 4 === 0) {
-    tone(a, { at: t, f0: root, dur: 0.42, vol: 0.075, type: 'sine', attack: 0.004, channel: ch });
-    tone(a, { at: t, f0: root * 2, dur: 0.30, vol: 0.028, type: 'sawtooth',
-      attack: 0.004, filter: 'lowpass', ff0: 1450, ff1: 380, q: 1.1, channel: ch });
-  } else if (tier >= 1 && (s % 2 === 0 || danger)) {
-    var bf = (s % 4 === 3) ? root * 3 : root * 2;
-    tone(a, { at: t, f0: bf, dur: 0.13, vol: 0.026, type: 'sawtooth',
-      attack: 0.003, filter: 'lowpass', ff0: 1700, ff1: 420, q: 1.0, channel: ch });
-  }
-  // 切分和弦刺：短促铜管，推动情绪
-  if (tier >= 2 && (s === 0 || s === 6 || s === 10)) {
-    var chFreqs = MAIN_CHORDS[bar];
-    for (var ci = 0; ci < chFreqs.length; ci++) {
-      tone(a, { at: t, f0: chFreqs[ci], dur: 0.20, vol: 0.014, type: 'sawtooth',
-        attack: 0.006, filter: 'lowpass', ff0: 2800, ff1: 900, q: 0.8, channel: ch });
-    }
-  }
-  // 国风五声琶音：快速 16 分推进，高阶双八度点缀
-  if (tier >= 1 && (tier >= 2 || s % 2 === 0)) {
-    var af = MAIN_ARP[s] * shift;
-    tone(a, { at: t, f0: af, dur: 0.12, vol: 0.019, type: 'triangle', attack: 0.003, wet: 0.28, channel: ch });
-    if (tier >= 3 && s % 4 === 2) {
-      tone(a, { at: t, f0: af * 2, dur: 0.09, vol: 0.011, type: 'square', attack: 0.002, wet: 0.35, channel: ch });
-    }
-  }
-  // 主旋律：双振荡器微失谐 + 滤波扫频，国潮史诗感
-  var lf = MAIN_LEAD[bar][s];
-  if (tier >= 1 && lf) {
-    tone(a, { at: t, f0: lf, dur: 0.28, vol: 0.038, type: 'sawtooth', attack: 0.008,
-      filter: 'lowpass', ff0: 3400, ff1: 1150, q: 0.8, wet: 0.28, channel: ch });
-    tone(a, { at: t, f0: lf, detune: 9, dur: 0.28, vol: 0.020, type: 'sawtooth',
-      attack: 0.010, filter: 'lowpass', ff0: 3000, ff1: 1000, q: 0.6, channel: ch });
-    tone(a, { at: t, f0: lf * 0.5, dur: 0.32, vol: 0.018, type: 'triangle', attack: 0.010, channel: ch });
-    if (danger && (s === 7 || s === 15)) {
-      tone(a, { at: t, f0: lf * 2, dur: 0.16, vol: 0.014, type: 'square', attack: 0.003, wet: 0.4, channel: ch });
-    }
-  }
-  // 乐句末尾 riser：每 4 小节最后 4 步噪声上行，为下一乐句蓄力
-  if (bar === MAIN_LEAD.length - 1 && s >= 12) {
-    noise(a, { at: t, dur: 0.30, vol: 0.022 + (s - 12) * 0.006, filter: 'bandpass',
-      ff0: 700 + (s - 12) * 600, ff1: 5200, q: 0.9, attack: 0.12, wet: 0.35, channel: ch });
-  }
-}
-
-/** 主界面待机氛围：低频心跳 + 稀疏五声点音，点击开始时瞬间拉满为战斗曲 */
-function updateMenuMusic() {
-  var a = ready();
-  if (!a) return;
-  menuStep++;
-  if (menuStep % 12 !== 0) return;
-  var idx = Math.floor(menuStep / 12) % MENU_NOTES.length;
-  var t = a.currentTime || 0;
-  tone(a, { at: t, f0: 74, f1: 38, dur: 0.30, vol: 0.055, type: 'sine', attack: 0.004, channel: 'music' });
-  tone(a, { at: t, f0: MENU_NOTES[idx], dur: 0.45, vol: 0.022, type: 'triangle',
-    attack: 0.010, wet: 0.55, channel: 'music' });
-  if (idx % 2 === 1) {
-    noise(a, { at: t, dur: 0.05, vol: 0.010, filter: 'highpass', ff0: 5200, channel: 'music' });
-  }
-}
-
 /** 福袋王专属战斗 BGM：16 步战鼓 + 铜管齐奏 + D 羽国风主题，血量过半后升级配器 */
 function updateBossMusic(a) {
   bossStep++;
@@ -595,42 +417,43 @@ function updateBossMusic(a) {
   }
 }
 
-/** 由主循环按帧驱动，暂停/切后台自动静默，不额外开定时器 */
-function updateMusic(level, lives) {
+/** 战斗氛围节奏层：由主循环按帧驱动，暂停/切后台自动静默，不额外开定时器 */
+function updateMusic(level) {
   var a = ready();
   if (!a) return;
   if (bossMode) { updateBossMusic(a); return; }
-  danger = lives === 1;
   musicFrame++;
-  updateMainMusic(a, level || 1);
+  var every = Math.max(26, 46 - (level - 1) * 2);
+  if (musicFrame % every !== 0) return;
+  var t = a.currentTime || 0;
+  var idx = (Math.floor(musicFrame / every) + level) % PENTA.length;
+  tone(a, { at: t, f0: 96, f1: 42, dur: 0.20, vol: 0.048, type: 'sine', attack: 0.003 });
+  tone(a, { at: t, f0: PENTA[idx], dur: 0.32, vol: 0.026, type: 'triangle', attack: 0.008, wet: 0.45 });
+  if (level >= 3 && musicFrame % (every * 2) === 0) {
+    noise(a, { at: t, dur: 0.06, vol: 0.014, filter: 'highpass', ff0: 4200 });
+  }
 }
 
-/** 切换音乐场景：off / menu（待机氛围）/ play（常规战斗曲）/ boss（福袋王主题） */
-function setMusicState(s) {
-  var next = (s === 'menu' || s === 'play' || s === 'boss') ? s : 'off';
-  if (next === musicState && bus) return;
-  musicState = next;
-  syncChannels(next === 'off' ? 0.12 : 0.35);
+function rampBgm(target, dur) {
+  var g = bus && bus.bgm;
+  if (!g || !g.gain) return;
+  var t = (actx && actx.currentTime) || 0;
+  try {
+    if (typeof g.gain.cancelScheduledValues === 'function') g.gain.cancelScheduledValues(t);
+    if (typeof g.gain.setValueAtTime === 'function') g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), t);
+    if (typeof g.gain.linearRampToValueAtTime === 'function') g.gain.linearRampToValueAtTime(target, t + dur);
+    else g.gain.value = target;
+  } catch (e) { g.gain.value = target; }
 }
 
-function pauseMusic() {
-  if (musicState !== 'off') prevMusicState = musicState;
-  setMusicState('off');
-}
-
-function resumeMusic() {
-  setMusicState(prevMusicState === 'off' ? 'play' : prevMusicState);
-}
-
-/** 切入 / 退出福袋王 BGM，与常规战斗曲交叉淡化 */
+/** 切入 / 退出福袋王 BGM，带淡入淡出避免硬切爆音 */
 function setBossMode(on) {
   var next = !!on;
   if (next === bossMode) return;
   bossMode = next;
   bossStep = 0;
   if (!next) bossIntensity = 0;
-  if (next) setMusicState('boss');
-  else if (musicState === 'boss') setMusicState('play');
+  rampBgm(next ? 1 : 0.0001, next ? 0.35 : 0.45);
 }
 
 /** Boss 剩余血量驱动配器强度：0~1，过半后加密镲片与高音点缀 */
@@ -642,11 +465,10 @@ function setBossIntensity(ratio) {
 
 function resetMusic() {
   musicFrame = 0;
-  menuStep = 0;
   bossStep = 0;
   bossIntensity = 0;
-  danger = false;
-  setMusicState('off');
+  if (bossMode) setBossMode(false);
+  else rampBgm(0.0001, 0.01);
 }
 
 function suspend() {
@@ -681,12 +503,6 @@ module.exports = {
   unlock: unlock,
   sfx: sfx,
   updateMusic: updateMusic,
-  updateMenuMusic: updateMenuMusic,
-  musicTier: musicTier,
-  setMusicState: setMusicState,
-  pauseMusic: pauseMusic,
-  resumeMusic: resumeMusic,
-  getMusicState: function () { return musicState; },
   resetMusic: resetMusic,
   setBossMode: setBossMode,
   setBossIntensity: setBossIntensity,
