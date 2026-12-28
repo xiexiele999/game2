@@ -6,6 +6,20 @@ var cfg = require('../core/config.js');
 var C = cfg.C;
 var FONT = cfg.FONT;
 
+/** 椭圆路径兼容：部分小游戏基础库/机型的 Canvas 2D 未提供 ellipse，用 arc + scale 兜底 */
+function ellipsePath(ctx, x, y, rx, ry, rotation, start, end) {
+  if (typeof ctx.ellipse === 'function') {
+    ctx.ellipse(x, y, rx, ry, rotation || 0, start, end);
+    return;
+  }
+  ctx.save();
+  ctx.translate(x, y);
+  if (rotation) ctx.rotate(rotation);
+  ctx.scale(rx, ry);
+  ctx.arc(0, 0, 1, start, end);
+  ctx.restore();
+}
+
 function cloud(ctx, cx, cy, s) {
   ctx.save();
   ctx.translate(cx, cy);
@@ -100,12 +114,12 @@ function drawSheep(ctx, x, y, t) {
     ctx.strokeStyle = C.deepRed;
     ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.ellipse(0, 4, 4.2, 7.5, 0, 0, Math.PI * 2);
+    ellipsePath(ctx, 0, 4, 4.2, 7.5, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = C.blush;
     ctx.beginPath();
-    ctx.ellipse(0, 5, 2, 4.6, 0, 0, Math.PI * 2);
+    ellipsePath(ctx, 0, 5, 2, 4.6, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
@@ -144,7 +158,7 @@ function drawSheep(ctx, x, y, t) {
   ctx.strokeStyle = C.deepRed;
   ctx.lineWidth = 1.6;
   ctx.beginPath();
-  ctx.ellipse(0, -9, 11.5, 10, 0, 0, Math.PI * 2);
+  ellipsePath(ctx, 0, -9, 11.5, 10, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
   woolPuff(ctx, 0, -18, 7.5, 5);
@@ -171,7 +185,7 @@ function drawSheep(ctx, x, y, t) {
   // 鼻与嘴
   ctx.fillStyle = C.blush;
   ctx.beginPath();
-  ctx.ellipse(0, -5.6, 2, 1.4, 0, 0, Math.PI * 2);
+  ellipsePath(ctx, 0, -5.6, 2, 1.4, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.strokeStyle = C.deepRed;
   ctx.lineWidth = 1;
@@ -187,11 +201,11 @@ function drawSheep(ctx, x, y, t) {
   ctx.strokeStyle = C.deepRed;
   ctx.lineWidth = 1.2;
   ctx.beginPath();
-  ctx.ellipse(-9, 19, 4, 3, 0.2, 0, Math.PI * 2);
+  ellipsePath(ctx, -9, 19, 4, 3, 0.2, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
   ctx.beginPath();
-  ctx.ellipse(9, 19, 4, 3, -0.2, 0, Math.PI * 2);
+  ellipsePath(ctx, 9, 19, 4, 3, -0.2, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 

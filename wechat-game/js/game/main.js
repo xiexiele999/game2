@@ -311,10 +311,10 @@ function onTouchStart(res) {
   var x = toDesignX(t.clientX), y = toDesignY(t.clientY);
   var hit = ui.hitTest(x, y, ui.getButtons(state, uiOpts()));
   if (hit) {
-    handleButton(hit.id);
+    if (activeTouchId === null || t.identifier === activeTouchId) handleButton(hit.id);
     return;
   }
-  if (state === 'play') {
+  if (state === 'play' && activeTouchId === null) {
     activeTouchId = t.identifier;
     dragX = Math.max(sheep.w / 2, Math.min(W - sheep.w / 2, x));
     autoFire = true;
@@ -352,13 +352,14 @@ function pauseForBackground(reason) {
   // 抖音 iOS 广告播放/关闭会触发 onHide/onShow，广告期间由 ads 的回调统一接管
   if (ads.isShowing()) return;
   audio.suspend();
+  activeTouchId = null;
+  dragX = null;
+  autoFire = false;
+  // 任何界面切后台都应停止帧循环，避免后台空转与切回瞬间 dt 跳变
+  stopLoop();
   if (state === 'play' || state === 'pause') {
     state = 'pause';
     pauseReason = reason;
-    activeTouchId = null;
-    dragX = null;
-    autoFire = false;
-    stopLoop();
     draw();
   }
 }
@@ -366,7 +367,8 @@ function pauseForBackground(reason) {
 function resumeFromBackground() {
   if (ads.isShowing()) return;
   app.globalData.pausedByHide = false;
-  if (!audio.isMuted()) audio.resume();
+  // 无条件解除 suspend；发声与否由 audio 内部按静音状态决定，避免取消静音后无声
+  audio.resume();
   if (state === 'pause') pauseReason = '';
   startLoop();
 }

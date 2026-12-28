@@ -19,12 +19,7 @@ function getSystemInfo() {
     screenWidth: 375, screenHeight: 667, safeArea: null, SDKVersion: '2.19.0'
   };
   if (!api) return fallback;
-  try {
-    var info = api.getSystemInfoSync ? api.getSystemInfoSync() : null;
-    if (info && info.windowWidth && info.windowHeight) return info;
-  } catch (e) {
-    console.warn('[platform] getSystemInfoSync failed:', e && e.message ? e.message : e);
-  }
+  // 优先使用官方推荐的 wx.getWindowInfo，低版本回退 getSystemInfoSync
   try {
     if (api.getWindowInfo) {
       var win = api.getWindowInfo();
@@ -32,6 +27,12 @@ function getSystemInfo() {
     }
   } catch (e) {
     console.warn('[platform] getWindowInfo failed:', e && e.message ? e.message : e);
+  }
+  try {
+    var info = api.getSystemInfoSync ? api.getSystemInfoSync() : null;
+    if (info && info.windowWidth && info.windowHeight) return info;
+  } catch (e) {
+    console.warn('[platform] getSystemInfoSync failed:', e && e.message ? e.message : e);
   }
   return fallback;
 }
