@@ -51,12 +51,17 @@ var bolts = [], blasts = [], phoenixes = [];
 var boss = null, bossPending = false;
 var lastWeapon = null, uidSeq = 0;
 
-var activeTouchId = null, dragX = null, autoFire = false;
+var activeTouchId = null, dragX = null, dragY = null, autoFire = false;
 var running = false, rafId = null, lastTs = 0;
 
 function px(v) { return Math.round(v); }
 function toDesignX(clientX) { return (clientX - offsetX) / scale; }
 function toDesignY(clientY) { return (clientY - offsetY) / scale; }
+function clampShipX(x) { return Math.max(sheep.w / 2, Math.min(W - sheep.w / 2, x)); }
+function clampShipY(y) {
+  return Math.max(sheep.h / 2 + cfg.SHIP_TOP_MARGIN,
+    Math.min(H - sheep.h / 2 - cfg.SHIP_BOTTOM_MARGIN, y));
+}
 
 function levelProgress() {
   return Math.max(0, Math.min(cfg.levelNeed(level), score - cfg.levelStartScore(level)));
@@ -333,8 +338,9 @@ function reset() {
   bullets = []; ebullets = []; bags = []; particles = []; pops = []; powerups = [];
   bolts = []; blasts = []; phoenixes = [];
   boss = null; bossPending = false; lastWeapon = null; uidSeq = 0;
-  activeTouchId = null; dragX = null; autoFire = false; pauseReason = '';
+  activeTouchId = null; dragX = null; dragY = null; autoFire = false; pauseReason = '';
   sheep.x = W / 2;
+  sheep.y = H - cfg.SHIP_Y_OFFSET;
   sheep.cool = 0; sheep.shield = 0;
   sheep.inv = 90;
   sheep.trail = []; sheep.weapons = {};
@@ -352,7 +358,7 @@ function startGame() {
 
 function exitToMenu() {
   state = 'start';
-  activeTouchId = null; dragX = null; autoFire = false; pauseReason = '';
+  activeTouchId = null; dragX = null; dragY = null; autoFire = false; pauseReason = '';
   audio.setBossMode(false);
   audio.resume();
   startLoop();
@@ -360,7 +366,7 @@ function exitToMenu() {
 
 function gameOver(reason) {
   state = 'over';
-  activeTouchId = null; dragX = null; autoFire = false;
+  activeTouchId = null; dragX = null; dragY = null; autoFire = false;
   audio.setBossMode(false);
   audio.sfx.end();
   newRecord = score > best;
@@ -383,7 +389,7 @@ function openRank() {
   rankPrevState = state === 'rank' ? 'start' : state;
   state = 'rank';
   activeTouchId = null;
-  dragX = null;
+  dragX = null; dragY = null;
   autoFire = false;
   rank.open();
   platform.reportAnalytics('rank_open');
@@ -411,7 +417,7 @@ function togglePause() {
   if (state === 'play') {
     state = 'pause';
     pauseReason = '';
-    activeTouchId = null; dragX = null; autoFire = false;
+    activeTouchId = null; dragX = null; dragY = null; autoFire = false;
   } else if (state === 'pause') {
     state = 'play';
     pauseReason = '';
@@ -448,7 +454,8 @@ function onTouchStart(res) {
   }
   if (state === 'play' && activeTouchId === null) {
     activeTouchId = t.identifier;
-    dragX = Math.max(sheep.w / 2, Math.min(W - sheep.w / 2, x));
+    dragX = clampShipX(x);
+    dragY = clampShipY(y);
     autoFire = true;
     shoot();
   }
@@ -460,7 +467,8 @@ function onTouchMove(res) {
   if (!list) return;
   for (var i = 0; i < list.length; i++) {
     if (list[i].identifier === activeTouchId) {
-      dragX = Math.max(sheep.w / 2, Math.min(W - sheep.w / 2, toDesignX(list[i].clientX)));
+      dragX = clampShipX(toDesignX(list[i].clientX));
+      dragY = clampShipY(toDesignY(list[i].clientY));
       break;
     }
   }
@@ -473,7 +481,7 @@ function onTouchEnd(res) {
   for (var i = 0; i < list.length; i++) {
     if (list[i].identifier === activeTouchId) {
       activeTouchId = null;
-      dragX = null;
+      dragX = null; dragY = null;
       autoFire = false;
       break;
     }
@@ -485,7 +493,7 @@ function pauseForBackground(reason) {
   if (ads.isShowing()) return;
   audio.suspend();
   activeTouchId = null;
-  dragX = null;
+  dragX = null; dragY = null;
   autoFire = false;
   // 任何界面切后台都应停止帧循环，避免后台空转与切回瞬间 dt 跳变
   stopLoop();
@@ -511,7 +519,7 @@ function pauseForAd() {
     state = 'pause';
     pauseReason = 'ad';
     activeTouchId = null;
-    dragX = null;
+    dragX = null; dragY = null;
     autoFire = false;
   }
   stopLoop();
@@ -541,8 +549,12 @@ function update(dt) {
   audio.updateMusic(level);
   if (restFrames > 0) restFrames--;
 
-  if (dragX !== null) sheep.x += (dragX - sheep.x) * 0.35;
-  sheep.x = Math.max(sheep.w / 2, Math.min(W - sheep.w / 2, sheep.x));
+  if (dragX !== null) {
+    sheep.x += (dragX - sheep.x) * 0.35;
+    sheep.y += (dragY - sheep.y) * 0.35;
+  }
+  sheep.x = clampShipX(sheep.x);
+  sheep.y = clampShipY(sheep.y);
   if (sheep.cool > 0) sheep.cool--;
   if (sheep.inv > 0) sheep.inv--;
   for (var wk in sheep.weapons) {
@@ -899,6 +911,7 @@ module.exports = {
   getDebugState: function () {
     return {
       state: state, score: score, level: level, lives: lives,
+      sheepX: sheep.x, sheepY: sheep.y,
       best: best, bestLevel: bestLevel, pausedByHide: pauseReason,
       levelProgress: levelProgress(), levelNeed: cfg.levelNeed(level),
       restFrames: restFrames,

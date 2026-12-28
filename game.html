@@ -167,7 +167,7 @@
       <h1>瑞羊<br>迎福</h1>
       <div class="sub">吉羊踏云，福袋天降 —— 不限时闯关接福</div>
       <div class="howto">
-        <div><b>■ 移动：</b>← → 方向键 / 触屏拖动瑞羊</div>
+        <div><b>■ 移动：</b>↑↓←→ 或 WASD / 鼠标、触屏拖动，上下左右自由移动</div>
         <div><b>■ 发射：</b>空格键 / 点击屏幕射出金针</div>
         <div><b>■ 过关：</b>击破<b>红色福袋</b>攒够目标分数，难度逐级提升</div>
         <div><b>■ 兵谱：</b>接金符得武技，重复拾取升至 <b>3 阶</b>；逐关解锁更强兵谱</div>
@@ -866,7 +866,7 @@
 
   const keys={};
   addEventListener('keydown',e=>{
-    if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '].includes(e.key)) e.preventDefault();
+    if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' ','w','a','s','d','W','A','S','D'].includes(e.key)) e.preventDefault();
     keys[e.key]=true;
     if(e.key==='Enter' && (state==='start'||state==='over')) start();
     if(e.key===' ' && state==='play') shoot();
@@ -874,14 +874,21 @@
     if(e.key==='m'||e.key==='M') toggleMute();
   });
   addEventListener('keyup',e=>keys[e.key]=false);
-  let dragX=null;
-  const toLocalX=cx=>{ const r=cv.getBoundingClientRect(); return (cx-r.left)*(W/r.width); };
-  cv.addEventListener('touchstart',e=>{e.preventDefault(); ac(); if(state==='play'){dragX=toLocalX(e.touches[0].clientX); shoot();}},{passive:false});
-  cv.addEventListener('touchmove',e=>{e.preventDefault(); if(state==='play') dragX=toLocalX(e.touches[0].clientX);},{passive:false});
-  cv.addEventListener('touchend',()=>dragX=null);
-  cv.addEventListener('mousedown',e=>{ ac(); if(state==='play'){dragX=toLocalX(e.clientX); shoot();}});
-  cv.addEventListener('mousemove',e=>{ if(state==='play'&&dragX!==null) dragX=toLocalX(e.clientX);});
-  addEventListener('mouseup',()=>dragX=null);
+  let dragX=null, dragY=null;
+  const toLocal=(cx,cy)=>{ const r=cv.getBoundingClientRect(); return {x:(cx-r.left)*(W/r.width), y:(cy-r.top)*(H/r.height)}; };
+  const setDrag=(cx,cy)=>{ const p=toLocal(cx,cy); dragX=p.x; dragY=p.y; };
+  const clearDrag=()=>{ dragX=null; dragY=null; };
+  const clampSheep=()=>{
+    sheep.x=Math.max(sheep.w/2,Math.min(W-sheep.w/2,sheep.x));
+    sheep.y=Math.max(sheep.h/2+56,Math.min(H-sheep.h/2-12,sheep.y));
+  };
+  cv.addEventListener('touchstart',e=>{e.preventDefault(); ac(); if(state==='play'){ const t=e.touches[0]; setDrag(t.clientX,t.clientY); shoot();}},{passive:false});
+  cv.addEventListener('touchmove',e=>{e.preventDefault(); if(state==='play'){ const t=e.touches[0]; setDrag(t.clientX,t.clientY);}},{passive:false});
+  cv.addEventListener('touchend',clearDrag);
+  cv.addEventListener('touchcancel',clearDrag);
+  cv.addEventListener('mousedown',e=>{ ac(); if(state==='play'){ setDrag(e.clientX,e.clientY); shoot();}});
+  cv.addEventListener('mousemove',e=>{ if(state==='play'&&dragX!==null) setDrag(e.clientX,e.clientY);});
+  addEventListener('mouseup',clearDrag);
 
   function mkBullet(x,y,vx,sp){
     const s=sp||11;
@@ -1010,7 +1017,8 @@
     document.getElementById('banner').style.opacity=0; resetMusic();
     bullets=[]; ebullets=[]; bags=[]; particles=[]; pops=[]; powerups=[]; bolts=[]; blasts=[]; phoenixes=[];
     boss=null; bossPending=false; shooting=null; lastWeapon=null; uidSeq=0;
-    Object.assign(sheep,{x:W/2,cool:0,shield:0,inv:90,trail:[],weapons:{},thunderT:110,wingT:0,phoenixT:180});
+    clearDrag();
+    Object.assign(sheep,{x:W/2,y:H-95,cool:0,shield:0,inv:90,trail:[],weapons:{},thunderT:110,wingT:0,phoenixT:180});
     updateHUD(); updateLevelUI(); updateWeaponBar();
   }
   function start(){ ac(); reset(); state='play'; hide('startScreen'); hide('overScreen'); hide('pauseScreen'); show('hud'); show('levelPill'); show('weaponBar'); show('ctrls'); }
@@ -1075,10 +1083,14 @@
     updateMusic(level);
     if(restFrames>0) restFrames--;
 
-    if(dragX!==null) sheep.x += (dragX-sheep.x)*0.35;
-    if(keys['ArrowLeft']) sheep.x-=sheep.speed;
-    if(keys['ArrowRight']) sheep.x+=sheep.speed;
-    sheep.x=Math.max(sheep.w/2,Math.min(W-sheep.w/2,sheep.x));
+    if(dragX!==null){ sheep.x += (dragX-sheep.x)*0.35; sheep.y += (dragY-sheep.y)*0.35; }
+    let mx=0, my=0;
+    if(keys['ArrowLeft']||keys['a']||keys['A']) mx--;
+    if(keys['ArrowRight']||keys['d']||keys['D']) mx++;
+    if(keys['ArrowUp']||keys['w']||keys['W']) my--;
+    if(keys['ArrowDown']||keys['s']||keys['S']) my++;
+    if(mx||my){ const n=Math.hypot(mx,my); sheep.x+=mx/n*sheep.speed; sheep.y+=my/n*sheep.speed; }
+    clampSheep();
     if(sheep.cool>0) sheep.cool--; if(sheep.inv>0) sheep.inv--;
     let expired=false;
     for(const k in sheep.weapons){ if(--sheep.weapons[k].t<=0){ delete sheep.weapons[k]; expired=true; } }
