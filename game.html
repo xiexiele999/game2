@@ -220,15 +220,46 @@
 
   const isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
 
-  // 电影级多层合成音效引擎：干湿分路 + 卷积/延迟尾音 + 动态压缩，零外部音频文件
-  let actx=null, muted=false, bus=null, noiseBuf=null, musicFrame=0;
+  // 电影级多层合成音效 + 全程动态战斗 BGM：干湿分路 + 卷积/延迟尾音 + 动态压缩，零外部音频文件
+  let actx=null, muted=false, bus=null, noiseBuf=null, musicFrame=0, menuStep=0;
+  let musicState='off', prevMusicState='play', danger=false;
   let bossMode=false, bossStep=0, bossIntensity=0;
-  const PENTA=[130.81,146.83,164.81,196.00,220.00,261.63]; // C 宫五声音阶（低音区）
+  // 全程音乐统一 D 羽调式（D F G A C），112.5 BPM（8 帧/步，16 步/小节，4 小节一乐句）
+  const MAIN_BASS=[73.42,65.41,58.27,55.00]; // D2 / C2 / Bb1 / A1
+  const MAIN_SHIFT=[0,-2,-4,-5];              // 琶音随和声逐小节下移
+  const MAIN_CHORDS=[[146.83,220.00,293.66],[130.81,196.00,261.63],[116.54,174.61,233.08],[110.00,164.81,220.00]];
+  // 四小节主旋律：A 段蓄势 -> A' 推进 -> B 段副歌上扬 -> B' 半音张力收束
+  const MAIN_LEAD=[
+    [440.00,0,523.25,587.33,0,523.25,440.00,392.00,349.23,0,392.00,440.00,523.25,0,587.33,0],
+    [523.25,0,587.33,659.25,0,587.33,523.25,440.00,392.00,0,440.00,523.25,587.33,0,440.00,0],
+    [587.33,0,659.25,698.46,587.33,0,523.25,587.33,698.46,0,880.00,783.99,698.46,659.25,587.33,554.37],
+    [523.25,0,587.33,698.46,0,659.25,587.33,523.25,440.00,0,523.25,587.33,659.25,554.37,587.33,0]
+  ];
+  const MAIN_ARP=[293.66,349.23,440.00,587.33,440.00,349.23,293.66,349.23,
+    440.00,523.25,587.33,698.46,587.33,523.25,440.00,349.23];
+  const MENU_NOTES=[293.66,349.23,440.00,392.00,349.23,293.66,261.63,220.00];
   // 福袋王专属战斗 BGM：D 羽调式 16 步主题，半音张力音收束回主音，国潮大片压迫感
   const BOSS_LEAD=[293.66,0,349.23,392.00,440.00,0,523.25,440.00,392.00,0,349.23,311.13,293.66,0,440.00,587.33];
   const BOSS_BASS=[73.42,65.41,58.27,55.00]; // D2 / C2 / Bb1 / A1
   const BOSS_CHORDS=[[146.83,220.00,293.66],[130.81,196.00,261.63],[116.54,174.61,233.08],[110.00,164.81,220.00]];
   function ac(){ if(!actx){ try{ actx=new (window.AudioContext||window.webkitAudioContext)(); if(actx) setupBus(actx); }catch(e){} } return actx; }
+  function rampGain(g,target,dur){
+    if(!g||!g.gain) return;
+    const t=(actx&&actx.currentTime)||0;
+    try{
+      if(typeof g.gain.cancelScheduledValues==='function') g.gain.cancelScheduledValues(t);
+      if(typeof g.gain.setValueAtTime==='function') g.gain.setValueAtTime(Math.max(0.0001,g.gain.value),t);
+      if(typeof g.gain.linearRampToValueAtTime==='function') g.gain.linearRampToValueAtTime(Math.max(0.0001,target),t+dur);
+      else g.gain.value=Math.max(0.0001,target);
+    }catch(e){ g.gain.value=Math.max(0.0001,target); }
+  }
+  function syncChannels(dur){
+    if(!bus) return;
+    const d=dur===undefined?0.35:dur;
+    const m=musicState==='menu'?0.55:(musicState==='play'?0.92:0.0001);
+    const g=musicState==='boss'?0.95:0.0001;
+    rampGain(bus.music,m,d); rampGain(bus.bgm,g,d);
+  }
   function setupBus(a){
     if(bus) return bus;
     bus={};
@@ -259,9 +290,12 @@
         else { dly.connect(fb); dly.connect(master); }
         fb.connect(dly);
       }
+      const music=a.createGain(); music.gain.value=0.0001; music.connect(dry);
+      const musicSend=a.createGain(); musicSend.gain.value=0.32; music.connect(musicSend); musicSend.connect(wet);
       const bgm=a.createGain(); bgm.gain.value=0.0001; bgm.connect(dry);
       const bgmSend=a.createGain(); bgmSend.gain.value=0.42; bgm.connect(bgmSend); bgmSend.connect(wet);
-      bus={master,dry,wet,bgm};
+      bus={master,dry,wet,music,bgm};
+      syncChannels(0.02);
     }catch(e){ bus=null; }
     return bus;
   }
@@ -269,6 +303,7 @@
   function connectOut(a,node,wet,channel){
     const b=bus||setupBus(a);
     if(channel==='bgm' && b && b.bgm){ try{node.connect(b.bgm);}catch(e){} return; }
+    if(channel==='music' && b && b.music){ try{node.connect(b.music);}catch(e){} return; }
     if(!b||!b.dry){ try{node.connect(a.destination);}catch(e){} return; }
     try{node.connect(b.dry);}catch(e){}
     if(wet>0 && b.wet){ try{
@@ -340,6 +375,10 @@
     }
   }
   const sfx = {
+    start:()=>{ const a=ready(); if(!a)return; const t=a.currentTime||0;
+      impact(a,t,130,36,0.48,0.18);
+      noise(a,{at:t,dur:0.42,vol:0.07,filter:'bandpass',ff0:420,ff1:4200,q:0.7,attack:0.24,wet:0.4});
+      brass(a,t+0.12,[146.83,220.00,293.66],0.62,0.022,0.5); },
     shoot:()=>{ const a=ready(); if(!a)return; const t=a.currentTime||0;
       tone(a,{at:t,f0:1680,f1:420,dur:0.11,vol:0.07,type:'sine',attack:0.002});
       tone(a,{at:t,f0:2400,f1:880,dur:0.07,vol:0.028,type:'triangle',attack:0.002});
@@ -386,6 +425,71 @@
       });
       tone(a,{at:t,f0:98.00,f1:65.41,dur:1.5,vol:0.11,type:'sine',attack:0.04,wet:0.4}); }
   };
+  function musicTier(lv){
+    const n=Math.max(1,lv||1);
+    return n<=1?0:(n===2?1:(n<=4?2:3));
+  }
+  function updateMainMusic(a,lv){
+    const tier=musicTier(lv), ch='music', t=a.currentTime||0;
+    const s=musicFrame%16, bar=Math.floor(musicFrame/16)%MAIN_LEAD.length;
+    const root=MAIN_BASS[bar], shift=Math.pow(2,MAIN_SHIFT[bar]/12);
+    const phraseStart=(musicFrame%64===0);
+    // 底鼓：四拍落地，高阶补双踩与切分，营造冲刺感
+    if(s%4===0) impact(a,t,142,34,0.28,s===0?0.16:0.13,ch);
+    else if((tier>=2 && s===14)||(danger && s===7)) impact(a,t,128,36,0.20,0.085,ch);
+    // 乐句头 Crash：每 4 小节一次重音推进
+    if(phraseStart && tier>=1){
+      noise(a,{at:t,dur:0.55,vol:0.055,filter:'highpass',ff0:4800,ff1:2200,wet:0.5,channel:ch});
+      impact(a,t,155,38,0.44,0.19,ch);
+    }
+    // 军鼓 / 拍手：2、4 拍
+    if(tier>=1 && (s===4||s===12)){
+      noise(a,{at:t,dur:0.13,vol:0.058,filter:'bandpass',ff0:2200,ff1:650,q:0.9,channel:ch});
+      tone(a,{at:t,f0:190,f1:110,dur:0.09,vol:0.04,type:'triangle',channel:ch});
+    }
+    // 踩镲：低阶 8 分，高阶 16 分，残血加密重音
+    if(tier>=2||danger||s%2===0){
+      const hv=s%4===0?0.018:(s%2===0?0.013:0.008);
+      noise(a,{at:t,dur:(s===6||s===14)?0.09:0.032,vol:hv,filter:'highpass',ff0:6200,channel:ch});
+    }
+    // 脉冲贝斯：根音下潜 + 锯齿滤波，高阶每步八度弹跳
+    if(s%4===0){
+      tone(a,{at:t,f0:root,dur:0.42,vol:0.075,type:'sine',attack:0.004,channel:ch});
+      tone(a,{at:t,f0:root*2,dur:0.30,vol:0.028,type:'sawtooth',attack:0.004,filter:'lowpass',ff0:1450,ff1:380,q:1.1,channel:ch});
+    } else if(tier>=1 && (s%2===0||danger)){
+      const bf=(s%4===3)?root*3:root*2;
+      tone(a,{at:t,f0:bf,dur:0.13,vol:0.026,type:'sawtooth',attack:0.003,filter:'lowpass',ff0:1700,ff1:420,q:1.0,channel:ch});
+    }
+    // 切分和弦刺：短促铜管，推动情绪
+    if(tier>=2 && (s===0||s===6||s===10)) for(const cf of MAIN_CHORDS[bar])
+      tone(a,{at:t,f0:cf,dur:0.20,vol:0.014,type:'sawtooth',attack:0.006,filter:'lowpass',ff0:2800,ff1:900,q:0.8,channel:ch});
+    // 国风五声琶音：快速 16 分推进，高阶双八度点缀
+    if(tier>=1 && (tier>=2||s%2===0)){
+      const af=MAIN_ARP[s]*shift;
+      tone(a,{at:t,f0:af,dur:0.12,vol:0.019,type:'triangle',attack:0.003,wet:0.28,channel:ch});
+      if(tier>=3 && s%4===2) tone(a,{at:t,f0:af*2,dur:0.09,vol:0.011,type:'square',attack:0.002,wet:0.35,channel:ch});
+    }
+    // 主旋律：双振荡器微失谐 + 滤波扫频，国潮史诗感
+    const lf=MAIN_LEAD[bar][s];
+    if(tier>=1 && lf){
+      tone(a,{at:t,f0:lf,dur:0.28,vol:0.038,type:'sawtooth',attack:0.008,filter:'lowpass',ff0:3400,ff1:1150,q:0.8,wet:0.28,channel:ch});
+      tone(a,{at:t,f0:lf,detune:9,dur:0.28,vol:0.020,type:'sawtooth',attack:0.010,filter:'lowpass',ff0:3000,ff1:1000,q:0.6,channel:ch});
+      tone(a,{at:t,f0:lf*0.5,dur:0.32,vol:0.018,type:'triangle',attack:0.010,channel:ch});
+      if(danger && (s===7||s===15)) tone(a,{at:t,f0:lf*2,dur:0.16,vol:0.014,type:'square',attack:0.003,wet:0.4,channel:ch});
+    }
+    // 乐句末尾 riser：每 4 小节最后 4 步噪声上行，为下一乐句蓄力
+    if(bar===MAIN_LEAD.length-1 && s>=12)
+      noise(a,{at:t,dur:0.30,vol:0.022+(s-12)*0.006,filter:'bandpass',ff0:700+(s-12)*600,ff1:5200,q:0.9,attack:0.12,wet:0.35,channel:ch});
+  }
+  function updateMenuMusic(){
+    const a=ready(); if(!a) return;
+    menuStep++;
+    if(menuStep%12!==0) return;
+    const idx=Math.floor(menuStep/12)%MENU_NOTES.length, t=a.currentTime||0;
+    tone(a,{at:t,f0:74,f1:38,dur:0.30,vol:0.055,type:'sine',attack:0.004,channel:'music'});
+    tone(a,{at:t,f0:MENU_NOTES[idx],dur:0.45,vol:0.022,type:'triangle',attack:0.010,wet:0.55,channel:'music'});
+    if(idx%2===1) noise(a,{at:t,dur:0.05,vol:0.010,filter:'highpass',ff0:5200,channel:'music'});
+  }
   function updateBossMusic(a){
     bossStep++;
     const s=bossStep%16, bar=Math.floor((bossStep-1)/16)%BOSS_BASS.length;
@@ -407,38 +511,30 @@
       if(hot && (s===7 || s===15)) tone(a,{at:t,f0:f*2,dur:0.22,vol:0.022,type:'square',attack:0.005,wet:0.5,channel:ch});
     }
   }
-  function updateMusic(lv){
+  function updateMusic(lv,lives){
     const a=ready(); if(!a) return;
     if(bossMode){ updateBossMusic(a); return; }
-    musicFrame++;
-    const every=Math.max(26,46-(lv-1)*2);
-    if(musicFrame%every!==0) return;
-    const t=a.currentTime||0, idx=(Math.floor(musicFrame/every)+lv)%PENTA.length;
-    tone(a,{at:t,f0:96,f1:42,dur:0.20,vol:0.048,type:'sine',attack:0.003});
-    tone(a,{at:t,f0:PENTA[idx],dur:0.32,vol:0.026,type:'triangle',attack:0.008,wet:0.45});
-    if(lv>=3 && musicFrame%(every*2)===0) noise(a,{at:t,dur:0.06,vol:0.014,filter:'highpass',ff0:4200});
+    danger=(lives===1); musicFrame++;
+    updateMainMusic(a,lv||1);
   }
-  function rampBgm(target,dur){
-    const g=bus&&bus.bgm; if(!g||!g.gain) return;
-    const t=(actx&&actx.currentTime)||0;
-    try{
-      if(typeof g.gain.cancelScheduledValues==='function') g.gain.cancelScheduledValues(t);
-      if(typeof g.gain.setValueAtTime==='function') g.gain.setValueAtTime(Math.max(0.0001,g.gain.value),t);
-      if(typeof g.gain.linearRampToValueAtTime==='function') g.gain.linearRampToValueAtTime(target,t+dur);
-      else g.gain.value=target;
-    }catch(e){ g.gain.value=target; }
+  function setMusicState(s){
+    const next=(s==='menu'||s==='play'||s==='boss')?s:'off';
+    if(next===musicState && bus) return;
+    musicState=next; syncChannels(next==='off'?0.12:0.35);
   }
+  function pauseMusic(){ if(musicState!=='off') prevMusicState=musicState; setMusicState('off'); }
+  function resumeMusic(){ setMusicState(prevMusicState==='off'?'play':prevMusicState); }
   function setBossMode(on){
     const next=!!on; if(next===bossMode) return;
     bossMode=next; bossStep=0; if(!next) bossIntensity=0;
-    rampBgm(next?1:0.0001,next?0.35:0.45);
+    if(next) setMusicState('boss'); else if(musicState==='boss') setMusicState('play');
   }
   function setBossIntensity(ratio){
     const n=+(ratio||0); bossIntensity=isNaN(n)?0:Math.max(0,Math.min(1,n));
   }
   function resetMusic(){
-    musicFrame=0; bossStep=0; bossIntensity=0;
-    if(bossMode) setBossMode(false); else rampBgm(0.0001,0.01);
+    musicFrame=0; menuStep=0; bossStep=0; bossIntensity=0; danger=false;
+    setMusicState('off');
   }
 
   function load(k){ try{return localStorage.getItem(k);}catch(e){return null;} }
@@ -750,10 +846,10 @@
     Object.assign(sheep,{x:W/2,cool:0,rapid:0,triple:0,shield:0,inv:90,trail:[]});
     updateHUD(); updateLevelUI();
   }
-  function start(){ ac(); reset(); state='play'; hide('startScreen'); hide('overScreen'); hide('pauseScreen'); show('hud'); show('levelPill'); show('ctrls'); }
-  function exitToMenu(){ state='start'; setBossMode(false); hide('hud'); hide('levelPill'); hide('ctrls'); hide('pauseScreen'); hide('overScreen'); document.getElementById('startBest').textContent=best; document.getElementById('startBestLvl').textContent=bestLevel; show('startScreen'); }
+  function start(){ ac(); reset(); setMusicState('play'); sfx.start(); state='play'; hide('startScreen'); hide('overScreen'); hide('pauseScreen'); show('hud'); show('levelPill'); show('ctrls'); }
+  function exitToMenu(){ state='start'; setBossMode(false); setMusicState('menu'); hide('hud'); hide('levelPill'); hide('ctrls'); hide('pauseScreen'); hide('overScreen'); document.getElementById('startBest').textContent=best; document.getElementById('startBestLvl').textContent=bestLevel; show('startScreen'); }
   function gameOver(){
-    state='over'; setBossMode(false); sfx.end();
+    state='over'; setBossMode(false); setMusicState('off'); sfx.end();
     const rec=score>best; if(rec){ best=score; save('ruiYangYingFuBest',best); }
     document.getElementById('overTitle').textContent='福袋撞破啦';
     document.getElementById('finalScore').textContent=score;
@@ -764,7 +860,7 @@
     document.getElementById('newRecord').style.display=rec?'block':'none';
     show('overScreen'); hide('hud'); hide('levelPill'); hide('ctrls');
   }
-  function togglePause(){ if(state==='play'){ state='pause'; show('pauseScreen'); } else if(state==='pause'){ state='play'; hide('pauseScreen'); } }
+  function togglePause(){ if(state==='play'){ state='pause'; pauseMusic(); show('pauseScreen'); } else if(state==='pause'){ state='play'; ac(); resumeMusic(); hide('pauseScreen'); } }
   function toggleMute(){ muted=!muted; document.getElementById('muteBtn').textContent=muted?'x':'♪'; }
   function show(id){ document.getElementById(id).classList.remove('hidden'); }
   function hide(id){ document.getElementById(id).classList.add('hidden'); }
@@ -806,10 +902,11 @@
     updateBg(boost);
     if(bannerT>0){ if(--bannerT===0){ document.getElementById('banner').style.opacity=0; document.getElementById('banner').innerHTML=''; } }
     if(shake>0) shake*=0.9; if(shake<0.5) shake=0;
+    if(state==='start') updateMenuMusic();
     if(state!=='play') return;
 
     elapsed += dt;
-    updateMusic(level);
+    updateMusic(level,lives);
     if(restFrames>0) restFrames--;
 
     if(dragX!==null) sheep.x += (dragX-sheep.x)*0.35;
@@ -869,6 +966,8 @@
     lastTs = ts;
     update(dt); draw(); requestAnimationFrame(loop);
   }
+  setMusicState('menu');
+  addEventListener('pointerdown',()=>{ ac(); if(state==='start') setMusicState('menu'); },{once:true});
   updateHUD(); requestAnimationFrame(loop);
 })();
 </script>

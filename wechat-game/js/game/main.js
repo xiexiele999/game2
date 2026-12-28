@@ -258,6 +258,8 @@ function reset() {
 function startGame() {
   audio.unlock();
   reset();
+  audio.setMusicState('play');
+  audio.sfx.start();
   state = 'play';
   startLoop();
 }
@@ -266,6 +268,7 @@ function exitToMenu() {
   state = 'start';
   activeTouchId = null; dragX = null; autoFire = false; pauseReason = '';
   audio.setBossMode(false);
+  audio.setMusicState('menu');
   audio.resume();
   startLoop();
 }
@@ -274,6 +277,7 @@ function gameOver(reason) {
   state = 'over';
   activeTouchId = null; dragX = null; autoFire = false;
   audio.setBossMode(false);
+  audio.setMusicState('off');
   audio.sfx.end();
   newRecord = score > best;
   if (newRecord) {
@@ -324,10 +328,12 @@ function togglePause() {
     state = 'pause';
     pauseReason = '';
     activeTouchId = null; dragX = null; autoFire = false;
+    audio.pauseMusic();
   } else if (state === 'pause') {
     state = 'play';
     pauseReason = '';
     audio.unlock();
+    audio.resumeMusic();
     lastTs = 0;
   }
 }
@@ -395,6 +401,7 @@ function onTouchEnd(res) {
 function pauseForBackground(reason) {
   // 抖音 iOS 广告播放/关闭会触发 onHide/onShow，广告期间由 ads 的回调统一接管
   if (ads.isShowing()) return;
+  if (state === 'play' || state === 'pause') audio.pauseMusic();
   audio.suspend();
   activeTouchId = null;
   dragX = null;
@@ -418,6 +425,7 @@ function resumeFromBackground() {
 }
 
 function pauseForAd() {
+  if (state === 'play') audio.pauseMusic();
   audio.suspend();
   if (state === 'play') {
     state = 'pause';
@@ -435,6 +443,7 @@ function resumeForAd() {
   if (state === 'pause' && pauseReason === 'ad') {
     state = 'play';
     pauseReason = '';
+    audio.resumeMusic();
   }
   lastTs = 0;
   startLoop();
@@ -447,10 +456,11 @@ function update(dt) {
   if (bannerT > 0 && --bannerT === 0) { bannerTxt = ''; bannerSub = ''; }
   if (shake > 0) shake *= 0.9;
   if (shake < 0.5) shake = 0;
+  if (state === 'start') audio.updateMenuMusic();
   if (state !== 'play') return;
 
   elapsed += dt;
-  audio.updateMusic(level);
+  audio.updateMusic(level, lives);
   if (restFrames > 0) restFrames--;
 
   if (dragX !== null) sheep.x += (dragX - sheep.x) * 0.35;
@@ -698,6 +708,7 @@ function start() {
   bestLevel = loadBestLevel();
   app.globalData.best = best;
   audio.init();
+  audio.setMusicState('menu');
   bg.init();
   rank.init(best);
   ads.init({ onPause: pauseForAd, onResume: resumeForAd });
@@ -736,6 +747,8 @@ module.exports = {
       restFrames: restFrames,
       boss: !!boss,
       bossBgm: audio.isBossMode(),
+      musicState: audio.getMusicState(),
+      musicTier: audio.musicTier(level),
       doubled: doubled, platform: platform.name(),
       rankAvailable: rank.isAvailable(),
       canReward: ads.canShowReward(),
