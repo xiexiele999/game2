@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>瑞兔迎福 · 国潮 30 秒</title>
-<meta name="description" content="国潮风格 Canvas 小游戏：操控玉兔发射金针击破福袋，30 秒限时挑战。" />
+<title>瑞羊迎福 · 2027 丁未羊年 30 秒</title>
+<meta name="description" content="国潮风格 Canvas 小游戏：2027 羊年操控瑞羊发射金针击破福袋，30 秒限时挑战。" />
 <style>
   :root{
     --bg:#0b0a1f; --bg2:#1c1233;
@@ -126,7 +126,7 @@
 
   <div id="hud" class="hidden">
     <div><div class="label">分数</div><div class="val" id="scoreVal">0</div><div class="lvlpill" id="lvlVal">第 1 波</div></div>
-    <div style="text-align:center"><div class="label">玉兔</div><div class="val lives" id="livesVal">♥♥♥</div></div>
+    <div style="text-align:center"><div class="label">瑞羊</div><div class="val lives" id="livesVal">♥♥♥</div></div>
     <div style="text-align:right"><div class="label">最高</div><div class="val" id="bestVal">0</div></div>
   </div>
   <div id="timer" class="hidden">剩余时间<span id="timerVal">30.0</span>s</div>
@@ -139,15 +139,15 @@
 
   <div class="overlay" id="startScreen">
     <div class="panel">
-      <div class="tag">✦ 国潮限时挑战 ✦</div>
-      <h1>瑞兔<br>迎福</h1>
-      <div class="sub">玉兔守月，福袋天降 —— 30 秒接福纳祥</div>
+      <div class="tag">✦ 2027 丁未羊年 · 国潮限时挑战 ✦</div>
+      <h1>瑞羊<br>迎福</h1>
+      <div class="sub">吉羊踏云，福袋天降 —— 30 秒接福纳祥</div>
       <div class="howto">
-        <div><b>■ 移动：</b>← → 方向键 / 触屏拖动玉兔</div>
+        <div><b>■ 移动：</b>← → 方向键 / 触屏拖动瑞羊</div>
         <div><b>■ 发射：</b>空格键 / 点击屏幕射出金针</div>
         <div><b>■ 目标：</b>击破下落的<b>红色福袋</b>得分，福袋会越落越快</div>
         <div><b>■ 道具：</b>接住金符获得 <b>连</b> 连发 / <b>三</b> 三向 / <b>盾</b> 护盾</div>
-        <div><b>■ 规则：</b>30 秒倒计时结束或玉兔失去 3 颗心即结束</div>
+        <div><b>■ 规则：</b>30 秒倒计时结束或瑞羊失去 3 颗心即结束</div>
       </div>
       <div class="pwr-legend">
         <span><i class="chip">连</i>连发</span>
@@ -225,8 +225,8 @@
   let state='start';
   let score=0, level=1, lives=3, frame=0, lastSpawn=0, shake=0;
   let timeLeft=LIMIT, elapsed=0, bannerT=0;
-  let best = +(load('ruiTuYingFuBest')||0);
-  const rabbit = { x:W/2, y:H-95, w:44, h:50, speed:6.2, cool:0, rapid:0, triple:0, shield:0, inv:0, trail:[] };
+  let best = +(load('ruiYangYingFuBest')||load('ruiTuYingFuBest')||0);
+  const sheep = { x:W/2, y:H-95, w:44, h:50, speed:6.2, cool:0, rapid:0, triple:0, shield:0, inv:0, trail:[] };
   let bullets=[], ebullets=[], bags=[], particles=[], pops=[], powerups=[], boss=null, bossPending=false;
 
   // 动态星空粒子背景（远星 / 近星 / 金尘 / 流星 / 星云）
@@ -285,13 +285,27 @@
     }
   }
 
-  // 国潮小兔子（纯 Canvas 路径绘制，无外部图片）
+  // 国潮小羊 · 2027 丁未羊年（纯 Canvas 路径绘制，无外部图片）
   function cloud(cx,cy,s){
     ctx.save(); ctx.translate(cx,cy); ctx.scale(s,s);
     ctx.beginPath(); ctx.arc(-6,0,4,0,Math.PI*2); ctx.arc(0,-3,5,0,Math.PI*2); ctx.arc(7,0,4,0,Math.PI*2); ctx.fill();
     ctx.restore();
   }
-  function drawRabbit(x,y,t){
+  // 蓬松羊毛球：多个花瓣圆叠出云朵轮廓，只描外缘弧线
+  function woolPuff(cx,cy,r,lobes){
+    ctx.fillStyle='#fff8ec';
+    for(let i=0;i<lobes;i++){
+      const a=i/lobes*Math.PI*2;
+      ctx.beginPath(); ctx.arc(cx+Math.cos(a)*r*.66, cy+Math.sin(a)*r*.66, r*.5, 0, Math.PI*2); ctx.fill();
+    }
+    ctx.beginPath(); ctx.arc(cx,cy,r*.84,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle='rgba(158,27,27,.55)'; ctx.lineWidth=1;
+    for(let i=0;i<lobes;i++){
+      const a=i/lobes*Math.PI*2;
+      ctx.beginPath(); ctx.arc(cx+Math.cos(a)*r*.66, cy+Math.sin(a)*r*.66, r*.5, a-.72, a+.72); ctx.stroke();
+    }
+  }
+  function drawSheep(x,y,t){
     ctx.save();
     ctx.translate(x,y);
     const wig=Math.sin(t*.09)*.07;
@@ -302,45 +316,61 @@
     ctx.strokeStyle='rgba(245,197,66,.55)'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(0,0,25,0,Math.PI*2); ctx.stroke();
     // 祥云尾焰
     ctx.fillStyle='rgba(255,224,138,.75)';
-    cloud(-12,26,.7); cloud(12,26,.7);
-    // 双耳
+    cloud(-12,27,.7); cloud(12,27,.7);
+    // 鎏金螺旋羊角
     for(const dir of [-1,1]){
-      ctx.save(); ctx.translate(dir*8,-16); ctx.rotate(dir*(.18+wig));
-      ctx.fillStyle='#fff8ec'; ctx.strokeStyle='#9e1b1b'; ctx.lineWidth=1.5;
-      ctx.beginPath(); ctx.ellipse(0,-12,5.5,14,0,0,Math.PI*2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle='#f4a6b8'; ctx.beginPath(); ctx.ellipse(0,-12,2.8,9.5,0,0,Math.PI*2); ctx.fill();
+      ctx.save(); ctx.translate(dir*11,-14); ctx.scale(dir,1); ctx.rotate(-.1+dir*wig);
+      ctx.lineCap='round';
+      ctx.strokeStyle='#9e1b1b'; ctx.lineWidth=6;
+      ctx.beginPath(); ctx.arc(3,-1,7.2,-Math.PI*.88,Math.PI*.5); ctx.stroke();
+      ctx.strokeStyle='#f5c542'; ctx.lineWidth=3.8;
+      ctx.beginPath(); ctx.arc(3,-1,7.2,-Math.PI*.88,Math.PI*.5); ctx.stroke();
+      ctx.fillStyle='#ffe08a'; ctx.beginPath(); ctx.arc(6.8,2.8,2,0,Math.PI*2); ctx.fill();
       ctx.restore();
     }
-    // 身体
-    ctx.fillStyle='#fff8ec'; ctx.strokeStyle='#9e1b1b'; ctx.lineWidth=1.6;
-    ctx.beginPath(); ctx.ellipse(0,7,13,15,0,0,Math.PI*2); ctx.fill(); ctx.stroke();
+    // 垂耳
+    for(const dir of [-1,1]){
+      ctx.save(); ctx.translate(dir*13,-10); ctx.rotate(dir*(.35+wig));
+      ctx.fillStyle='#fff8ec'; ctx.strokeStyle='#9e1b1b'; ctx.lineWidth=1.4;
+      ctx.beginPath(); ctx.ellipse(0,4,4.2,7.5,0,0,Math.PI*2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle='#f4a6b8'; ctx.beginPath(); ctx.ellipse(0,5,2,4.6,0,0,Math.PI*2); ctx.fill();
+      ctx.restore();
+    }
+    // 蓬松羊毛身体
+    woolPuff(0,9,13.5,8);
+    // 卷毛螺旋纹
+    ctx.strokeStyle='rgba(158,27,27,.4)'; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.arc(-8,4,2.8,.4,Math.PI*1.7); ctx.moveTo(8,4); ctx.arc(8,4,2.8,-.4,Math.PI*1.3); ctx.stroke();
     // 朱红肚兜 + 鎏金边
     ctx.fillStyle='#d92b2b';
-    ctx.beginPath(); ctx.moveTo(-9,2); ctx.quadraticCurveTo(0,-3,9,2); ctx.lineTo(8,15); ctx.quadraticCurveTo(0,19,-8,15); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-8,3); ctx.quadraticCurveTo(0,-2,8,3); ctx.lineTo(7,16); ctx.quadraticCurveTo(0,20,-7,16); ctx.closePath(); ctx.fill();
     ctx.strokeStyle='#f5c542'; ctx.lineWidth=1.5; ctx.stroke();
     // 铜钱纹
-    ctx.fillStyle='#f5c542'; ctx.beginPath(); ctx.arc(0,9,4.2,0,Math.PI*2); ctx.fill();
-    ctx.fillStyle='#9e1b1b'; ctx.fillRect(-1.2,7.8,2.4,2.4);
+    ctx.fillStyle='#f5c542'; ctx.beginPath(); ctx.arc(0,10,4,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#9e1b1b'; ctx.fillRect(-1.2,8.8,2.4,2.4);
     // 头
     ctx.fillStyle='#fff8ec'; ctx.strokeStyle='#9e1b1b'; ctx.lineWidth=1.6;
-    ctx.beginPath(); ctx.ellipse(0,-9,13,11,0,0,Math.PI*2); ctx.fill(); ctx.stroke();
-    // 花钿
-    ctx.fillStyle='#d92b2b'; ctx.beginPath(); ctx.arc(0,-14.5,1.8,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0,-9,11.5,10,0,0,Math.PI*2); ctx.fill(); ctx.stroke();
+    // 额前卷毛
+    woolPuff(0,-18,7.5,5);
+    // 花钿（朱红三瓣梅）
+    ctx.fillStyle='#d92b2b';
+    for(const a of [-.8,0,.8]){ ctx.beginPath(); ctx.arc(Math.sin(a)*2.8,-14+Math.cos(a)*1.2,1.4,0,Math.PI*2); ctx.fill(); }
     // 眼睛
     ctx.fillStyle='#2a1520';
-    ctx.beginPath(); ctx.arc(-5,-9,2,0,Math.PI*2); ctx.arc(5,-9,2,0,Math.PI*2); ctx.fill();
-    ctx.fillStyle='#fff'; ctx.fillRect(-5.6,-10,1.2,1.2); ctx.fillRect(4.4,-10,1.2,1.2);
+    ctx.beginPath(); ctx.arc(-4.6,-8.5,1.9,0,Math.PI*2); ctx.arc(4.6,-8.5,1.9,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#fff'; ctx.fillRect(-5.1,-9.4,1.1,1.1); ctx.fillRect(4.1,-9.4,1.1,1.1);
     // 鼻与嘴
-    ctx.fillStyle='#f4a6b8'; ctx.beginPath(); ctx.arc(0,-6,1.6,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#f4a6b8'; ctx.beginPath(); ctx.ellipse(0,-5.6,2,1.4,0,0,Math.PI*2); ctx.fill();
     ctx.strokeStyle='#9e1b1b'; ctx.lineWidth=1;
-    ctx.beginPath(); ctx.moveTo(0,-4.5); ctx.quadraticCurveTo(-2,-3,-3.5,-4); ctx.moveTo(0,-4.5); ctx.quadraticCurveTo(2,-3,3.5,-4); ctx.stroke();
-    // 前爪
-    ctx.fillStyle='#fff8ec'; ctx.strokeStyle='#9e1b1b'; ctx.lineWidth=1.2;
-    ctx.beginPath(); ctx.ellipse(-10,10,4,3,.3,0,Math.PI*2); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.ellipse(10,10,4,3,-.3,0,Math.PI*2); ctx.fill(); ctx.stroke();
-    // 金针发射口
-    ctx.fillStyle='#f5c542'; ctx.fillRect(-2,-21,4,6);
-    ctx.beginPath(); ctx.moveTo(-3,-21); ctx.lineTo(0,-27); ctx.lineTo(3,-21); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(0,-4.2); ctx.quadraticCurveTo(-2,-2.8,-3.4,-3.8); ctx.moveTo(0,-4.2); ctx.quadraticCurveTo(2,-2.8,3.4,-3.8); ctx.stroke();
+    // 前蹄
+    ctx.fillStyle='#e8d6c0'; ctx.strokeStyle='#9e1b1b'; ctx.lineWidth=1.2;
+    ctx.beginPath(); ctx.ellipse(-9,19,4,3,.2,0,Math.PI*2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(9,19,4,3,-.2,0,Math.PI*2); ctx.fill(); ctx.stroke();
+    // 金针发射口（如意金尖）
+    ctx.fillStyle='#f5c542'; ctx.fillRect(-2,-23,4,5);
+    ctx.beginPath(); ctx.moveTo(-3,-23); ctx.lineTo(0,-29); ctx.lineTo(3,-23); ctx.closePath(); ctx.fill();
     ctx.restore();
   }
   function drawShield(x,y,t){
@@ -436,10 +466,10 @@
   addEventListener('mouseup',()=>dragX=null);
 
   function shoot(){
-    if(rabbit.cool>0) return;
-    rabbit.cool = rabbit.rapid>0 ? 6 : 12;
-    const y=rabbit.y-rabbit.h/2+6;
-    if(rabbit.triple>0) bullets.push(b(rabbit.x,y,0), b(rabbit.x,y,-3.2), b(rabbit.x,y,3.2)); else bullets.push(b(rabbit.x,y,0));
+    if(sheep.cool>0) return;
+    sheep.cool = sheep.rapid>0 ? 6 : 12;
+    const y=sheep.y-sheep.h/2+6;
+    if(sheep.triple>0) bullets.push(b(sheep.x,y,0), b(sheep.x,y,-3.2), b(sheep.x,y,3.2)); else bullets.push(b(sheep.x,y,0));
     sfx.shoot();
   }
   const b=(x,y,vx)=>({x,y,vx,r:4,sp:11});
@@ -460,7 +490,7 @@
   function circRect(c,r){ return Math.abs(c.x-r.x)<c.r+r.w/2 && Math.abs(c.y-r.y)<c.r+r.h/2; }
   function dist2(a,b){ const dx=a.x-b.x,dy=a.y-b.y; return dx*dx+dy*dy; }
   function dropPower(x,y){ if(Math.random()<0.16){ const types=['rapid','triple','shield']; powerups.push({x,y,r:11,sp:1.6,type:types[(Math.random()*3)|0],t:0}); } }
-  function grantPower(t){ if(t==='rapid') rabbit.rapid=480; if(t==='triple') rabbit.triple=480; if(t==='shield') rabbit.shield=Math.min(rabbit.shield+1,3); pop(rabbit.x,rabbit.y-32,(t==='rapid'?'连发':t==='triple'?'三向':'护盾'),pcolor(t)); sfx.power(); }
+  function grantPower(t){ if(t==='rapid') sheep.rapid=480; if(t==='triple') sheep.triple=480; if(t==='shield') sheep.shield=Math.min(sheep.shield+1,3); pop(sheep.x,sheep.y-32,(t==='rapid'?'连发':t==='triple'?'三向':'护盾'),pcolor(t)); sfx.power(); }
   const pcolor=t=> t==='rapid'?'#ffe08a': t==='triple'?'#5cff9b':'#3ce6ff';
   function addScore(n,x,y){ score+=n; if(x!=null) pop(x,y,'+'+n,'#ffe08a'); checkLevel(); updateHUD(); }
   function checkLevel(){ const want=1+Math.floor(score/15); if(want>level){ level=want; sfx.level(); banner('第 '+level+' 波','#f5c542'); if(level%5===0 && !boss) bossPending=true; } }
@@ -470,14 +500,14 @@
     score=0; level=1; lives=3; frame=0; lastSpawn=0; shake=0;
     timeLeft=LIMIT; elapsed=0; bannerT=0;
     bullets=[]; ebullets=[]; bags=[]; particles=[]; pops=[]; powerups=[]; boss=null; bossPending=false; shooting=null;
-    Object.assign(rabbit,{x:W/2,cool:0,rapid:0,triple:0,shield:0,inv:90,trail:[]});
+    Object.assign(sheep,{x:W/2,cool:0,rapid:0,triple:0,shield:0,inv:90,trail:[]});
     updateHUD(); updateTimerUI();
   }
   function start(){ ac(); reset(); state='play'; hide('startScreen'); hide('overScreen'); hide('pauseScreen'); show('hud'); show('timer'); show('ctrls'); }
   function exitToMenu(){ state='start'; hide('hud'); hide('timer'); hide('ctrls'); hide('pauseScreen'); hide('overScreen'); document.getElementById('startBest').textContent=best; show('startScreen'); }
   function gameOver(reason){
     state='over'; sfx.end();
-    const rec=score>best; if(rec){ best=score; save('ruiTuYingFuBest',best); }
+    const rec=score>best; if(rec){ best=score; save('ruiYangYingFuBest',best); }
     document.getElementById('overTitle').textContent = reason==='time' ? '时间到！' : '福袋撞破啦';
     document.getElementById('finalScore').textContent=score;
     document.getElementById('finalLvl').textContent=level;
@@ -506,9 +536,9 @@
   document.getElementById('muteBtn').onclick=toggleMute;
 
   function hurt(){
-    if(rabbit.inv>0) return;
-    if(rabbit.shield>0){ rabbit.shield--; rabbit.inv=40; burst(rabbit.x,rabbit.y,'#f5c542',18,4); sfx.hit(); shake=10; return; }
-    lives--; rabbit.inv=80; shake=16; sfx.hurt(); burst(rabbit.x,rabbit.y,'#e03a3a',26,5); updateHUD();
+    if(sheep.inv>0) return;
+    if(sheep.shield>0){ sheep.shield--; sheep.inv=40; burst(sheep.x,sheep.y,'#f5c542',18,4); sfx.hit(); shake=10; return; }
+    lives--; sheep.inv=80; shake=16; sfx.hurt(); burst(sheep.x,sheep.y,'#e03a3a',26,5); updateHUD();
     if(lives<=0) gameOver('lives');
   }
 
@@ -525,12 +555,12 @@
     updateTimerUI();
     if(timeLeft<=0){ gameOver('time'); return; }
 
-    if(dragX!==null) rabbit.x += (dragX-rabbit.x)*0.35;
-    if(keys['ArrowLeft']) rabbit.x-=rabbit.speed;
-    if(keys['ArrowRight']) rabbit.x+=rabbit.speed;
-    rabbit.x=Math.max(rabbit.w/2,Math.min(W-rabbit.w/2,rabbit.x));
-    if(rabbit.cool>0) rabbit.cool--; if(rabbit.rapid>0) rabbit.rapid--; if(rabbit.triple>0) rabbit.triple--; if(rabbit.inv>0) rabbit.inv--;
-    rabbit.trail.push({x:rabbit.x,y:rabbit.y+22,life:1}); if(rabbit.trail.length>10) rabbit.trail.shift(); for(const t of rabbit.trail) t.life-=0.1;
+    if(dragX!==null) sheep.x += (dragX-sheep.x)*0.35;
+    if(keys['ArrowLeft']) sheep.x-=sheep.speed;
+    if(keys['ArrowRight']) sheep.x+=sheep.speed;
+    sheep.x=Math.max(sheep.w/2,Math.min(W-sheep.w/2,sheep.x));
+    if(sheep.cool>0) sheep.cool--; if(sheep.rapid>0) sheep.rapid--; if(sheep.triple>0) sheep.triple--; if(sheep.inv>0) sheep.inv--;
+    sheep.trail.push({x:sheep.x,y:sheep.y+22,life:1}); if(sheep.trail.length>10) sheep.trail.shift(); for(const t of sheep.trail) t.life-=0.1;
     for(const bl of bullets){ bl.y-=bl.sp; bl.x+=bl.vx; } bullets=bullets.filter(bl=>bl.y>-20);
     for(const eb of ebullets){ eb.x+=eb.vx; eb.y+=eb.vy; } ebullets=ebullets.filter(eb=>eb.y<H+20 && eb.y>-20 && eb.x>-20 && eb.x<W+20);
     if(!boss && !bossPending){
@@ -542,10 +572,10 @@
     for(const e of bags) for(const bl of bullets){ if(dist2(e,bl)<(e.r+bl.r)*(e.r+bl.r)){ bl.dead=true; e.hp--; burst(bl.x,bl.y,'#ffe08a',5,3); sfx.hit(); if(e.hp<=0){ e.dead=true; addScore(1,e.x,e.y); burst(e.x,e.y,'#e03a3a',16,4); dropPower(e.x,e.y); shake=5; } } }
     if(boss && !boss.entering) for(const bl of bullets){ if(dist2(boss,bl)<(boss.r+bl.r)*(boss.r+bl.r)){ bl.dead=true; boss.hp--; burst(bl.x,bl.y,'#ffe08a',4,3); if(boss.hp<=0){ for(let i=0;i<60;i++) burst(boss.x+(Math.random()-0.5)*boss.r,boss.y+(Math.random()-0.5)*boss.r,'#f5c542',1,6); addScore(10,boss.x,boss.y); sfx.boom(); shake=22; boss=null; banner('迎福成功','#5cff9b'); break; } } }
     bullets=bullets.filter(bl=>!bl.dead);
-    if(boss){ boss.t++; if(boss.entering){ boss.y+=2; if(boss.y>=110){ boss.y=110; boss.entering=false; } } else { boss.x+=boss.sp*boss.dir; if(boss.x<boss.r||boss.x>W-boss.r) boss.dir*=-1; if(--boss.cool<=0){ boss.cool=Math.max(28,70-level*2); const ang=Math.atan2(rabbit.y-boss.y,rabbit.x-boss.x); for(let k=-1;k<=1;k++){ const a=ang+k*.28; ebullets.push({x:boss.x,y:boss.y+boss.r,vx:Math.cos(a)*3.4,vy:Math.sin(a)*3.4,r:6}); } sfx.shoot(); } } if(circRect(boss,rabbit)) hurt(); }
-    for(const eb of ebullets){ if(dist2(eb,rabbit)<(eb.r+14)*(eb.r+14)){ eb.dead=true; hurt(); } } ebullets=ebullets.filter(eb=>!eb.dead);
-    for(const e of bags){ if(circRect(e,rabbit)){ e.dead=true; hurt(); } else if(e.y-e.r>H) e.dead=true; } bags=bags.filter(e=>!e.dead);
-    for(const p of powerups){ p.y+=p.sp; p.t++; if(dist2(p,rabbit)<(p.r+16)*(p.r+16)){ p.dead=true; grantPower(p.type); } } powerups=powerups.filter(p=>!p.dead && p.y<H+20);
+    if(boss){ boss.t++; if(boss.entering){ boss.y+=2; if(boss.y>=110){ boss.y=110; boss.entering=false; } } else { boss.x+=boss.sp*boss.dir; if(boss.x<boss.r||boss.x>W-boss.r) boss.dir*=-1; if(--boss.cool<=0){ boss.cool=Math.max(28,70-level*2); const ang=Math.atan2(sheep.y-boss.y,sheep.x-boss.x); for(let k=-1;k<=1;k++){ const a=ang+k*.28; ebullets.push({x:boss.x,y:boss.y+boss.r,vx:Math.cos(a)*3.4,vy:Math.sin(a)*3.4,r:6}); } sfx.shoot(); } } if(circRect(boss,sheep)) hurt(); }
+    for(const eb of ebullets){ if(dist2(eb,sheep)<(eb.r+14)*(eb.r+14)){ eb.dead=true; hurt(); } } ebullets=ebullets.filter(eb=>!eb.dead);
+    for(const e of bags){ if(circRect(e,sheep)){ e.dead=true; hurt(); } else if(e.y-e.r>H) e.dead=true; } bags=bags.filter(e=>!e.dead);
+    for(const p of powerups){ p.y+=p.sp; p.t++; if(dist2(p,sheep)<(p.r+16)*(p.r+16)){ p.dead=true; grantPower(p.type); } } powerups=powerups.filter(p=>!p.dead && p.y<H+20);
     for(const p of particles){ p.x+=p.vx; p.y+=p.vy; p.vy+=0.05; p.life-=0.03; } particles=particles.filter(p=>p.life>0);
     for(const p of pops){ p.y-=0.6; p.life-=0.02; } pops=pops.filter(p=>p.life>0);
   }
@@ -562,10 +592,10 @@
     if(boss) drawBoss();
     for(const p of powerups) drawPower(p);
     if(state==='play'||state==='pause'){
-      for(const t of rabbit.trail){ if(t.life<=0) continue; ctx.fillStyle=t.life>.5?'#f5c542':'#d92b2b'; const s=Math.max(2,(t.life*6)|0); ctx.fillRect(px(t.x-s/2),px(t.y),s,s); }
-      if(!(rabbit.inv>0 && (frame>>2)%2===0)){
-        if(rabbit.shield>0) drawShield(rabbit.x,rabbit.y,frame);
-        drawRabbit(rabbit.x,rabbit.y,frame);
+      for(const t of sheep.trail){ if(t.life<=0) continue; ctx.fillStyle=t.life>.5?'#f5c542':'#d92b2b'; const s=Math.max(2,(t.life*6)|0); ctx.fillRect(px(t.x-s/2),px(t.y),s,s); }
+      if(!(sheep.inv>0 && (frame>>2)%2===0)){
+        if(sheep.shield>0) drawShield(sheep.x,sheep.y,frame);
+        drawSheep(sheep.x,sheep.y,frame);
       }
     }
     for(const p of particles){ if(p.life<=0) continue; const s=Math.max(2,(p.life*4)|0); ctx.fillStyle=p.color; ctx.fillRect(px(p.x),px(p.y),s,s); }
