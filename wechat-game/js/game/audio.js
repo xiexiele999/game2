@@ -1,6 +1,7 @@
 /**
- * js/game/audio.js — 基于 wx.createWebAudioContext 的代码合成音效
- * 不加载任何音频文件；低版本基础库无 WebAudioContext 时静默降级。
+ * js/game/audio.js — 电影级多层合成音效引擎（零外部音频文件）
+ * 架构：振荡器/噪声层 -> 干湿分路 -> 混响/延迟 -> 动态压缩 -> 输出
+ * 所有节点均做能力检测与失败降级；低版本基础库无 WebAudioContext 时静默跳过。
  */
 var adapter = require('../platform/platform.js');
 var cfg = require('../core/config.js');
@@ -8,17 +9,108 @@ var cfg = require('../core/config.js');
 var actx = null;
 var muted = false;
 var suspended = false;
+var bus = null;
+var musicFrame = 0;
+var PENTA = [130.81, 146.83, 164.81, 196.00, 220.00, 261.63]; // C 宫五声音阶（低音区）
 
 function init() {
   var saved = adapter.getStorage(cfg.STORAGE.muted);
   muted = (saved === true || saved === 'true' || saved === 1);
   actx = adapter.createAudioContext();
+  if (actx) setupBus(actx);
   return !!actx;
+}
+
+function setupBus(a) {
+  if (bus) return bus;
+  bus = { master: null, dry: null, wet: null };
+  try {
+    var master = a.createGain();
+    master.gain.value = 0.82;
+    var comp = null;
+    if (typeof a.createDynamicsCompressor === 'function') {
+      comp = a.createDynamicsCompressor();
+      comp.threshold.value = -16;
+      comp.knee.value = 12;
+      comp.ratio.value = 6;
+      comp.attack.value = 0.003;
+      comp.release.value = 0.2;
+      master.connect(comp);
+      comp.connect(a.destination);
+    } else {
+      master.connect(a.destination);
+    }
+    var dry = a.createGain();
+    dry.gain.value = 1;
+    dry.connect(master);
+    var wet = a.createGain();
+    wet.gain.value = 0.32;
+    wet.connect(master);
+
+    // 空间尾音：优先卷积混响（自生成脉冲响应），不支持则降级为低通延迟反馈
+    var tailReady = false;
+    try {
+      if (typeof a.createConvolver === 'function' && typeof a.createBuffer === 'function') {
+        var sr = a.sampleRate || 44100;
+        var len = Math.floor(sr * 1.15);
+        var ir = a.createBuffer(2, len, sr);
+        for (var ch = 0; ch < 2; ch++) {
+          var data = ir.getChannelData(ch);
+          for (var i = 0; i < len; i++) {
+            var decay = Math.pow(1 - i / len, 2.8);
+            data[i] = (Math.random() * 2 - 1) * decay * 0.55;
+          }
+        }
+        var conv = a.createConvolver();
+        conv.buffer = ir;
+        wet.connect(conv);
+        conv.connect(master);
+        tailReady = true;
+      }
+    } catch (e) { tailReady = false; }
+    if (!tailReady) {
+      try {
+        if (typeof a.createDelay === 'function') {
+          var dly = a.createDelay(0.5);
+          dly.delayTime.value = 0.17;
+          var fb = a.createGain();
+          fb.gain.value = 0.28;
+          var lp = typeof a.createBiquadFilter === 'function' ? a.createBiquadFilter() : null;
+          wet.connect(dly);
+          if (lp) {
+            lp.type = 'lowpass';
+            lp.frequency.value = 1900;
+            dly.connect(lp);
+            lp.connect(fb);
+            lp.connect(master);
+          } else {
+            dly.connect(fb);
+            dly.connect(master);
+          }
+          fb.connect(dly);
+        }
+      } catch (e2) {}
+    }
+    bus.master = master;
+    bus.dry = dry;
+    bus.wet = wet;
+  } catch (e) {
+    bus = null;
+  }
+  return bus;
 }
 
 function context() {
   if (!actx) actx = adapter.createAudioContext();
+  if (actx && !bus) setupBus(actx);
   return actx;
+}
+
+function ready() {
+  if (muted || suspended) return null;
+  var a = context();
+  if (!a || typeof a.createOscillator !== 'function' || typeof a.createGain !== 'function') return null;
+  return a;
 }
 
 /** 首次用户触摸后激活音频上下文 */
@@ -34,54 +126,242 @@ function unlock() {
   }
 }
 
-function beep(freq, dur, type, vol, slideTo) {
-  if (muted || suspended) return;
-  var a = context();
-  if (!a || typeof a.createOscillator !== 'function' || typeof a.createGain !== 'function') return;
+function connectOut(a, node, wetAmount) {
+  var b = bus || setupBus(a);
+  if (!b || !b.dry) {
+    try { node.connect(a.destination); } catch (e) {}
+    return;
+  }
+  try { node.connect(b.dry); } catch (e) {}
+  if (wetAmount > 0 && b.wet) {
+    try {
+      if (wetAmount >= 1) node.connect(b.wet);
+      else {
+        var send = a.createGain();
+        send.gain.value = wetAmount;
+        node.connect(send);
+        send.connect(b.wet);
+      }
+    } catch (e2) {}
+  }
+}
+
+/** 单层包络振荡器：支持滑频、滤波扫频、起音与尾音湿声 */
+function tone(a, o) {
+  var at = o.at || (a.currentTime || 0);
+  var dur = o.dur || 0.15;
+  var vol = o.vol || 0.06;
+  var atk = o.attack !== undefined ? o.attack : 0.004;
   try {
-    var o = a.createOscillator();
+    var osc = a.createOscillator();
     var g = a.createGain();
-    var now = a.currentTime || 0;
-    o.type = type || 'triangle';
-    o.frequency.value = freq;
-    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, now + dur);
-    g.gain.setValueAtTime(vol || 0.05, now);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
-    o.connect(g);
-    g.connect(a.destination);
-    o.start(now);
-    o.stop(now + dur);
-  } catch (e) {
-    // 音频节点创建失败时静默降级，不影响玩法
+    osc.type = o.type || 'sine';
+    osc.frequency.setValueAtTime(o.f0, at);
+    if (o.f1 && o.f1 !== o.f0) osc.frequency.exponentialRampToValueAtTime(Math.max(1, o.f1), at + dur);
+    if (o.detune && osc.detune) osc.detune.value = o.detune;
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.linearRampToValueAtTime(vol, at + Math.min(atk, dur * 0.6));
+    g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+    var out = g;
+    if (o.filter && typeof a.createBiquadFilter === 'function') {
+      var flt = a.createBiquadFilter();
+      flt.type = o.filter;
+      flt.frequency.setValueAtTime(o.ff0 || 2400, at);
+      if (o.ff1) flt.frequency.exponentialRampToValueAtTime(Math.max(40, o.ff1), at + dur);
+      if (o.q) flt.Q.value = o.q;
+      osc.connect(flt);
+      flt.connect(g);
+    } else {
+      osc.connect(g);
+    }
+    connectOut(a, out, o.wet || 0);
+    osc.start(at);
+    osc.stop(at + dur + 0.02);
+  } catch (e) {}
+}
+
+/** 噪声层：预生成 2 秒混合噪声缓冲，按滤波包络塑形 */
+var noiseBuf = null;
+function getNoise(a) {
+  if (noiseBuf) return noiseBuf;
+  if (typeof a.createBuffer !== 'function' || typeof a.createBufferSource !== 'function') return null;
+  try {
+    var sr = a.sampleRate || 44100;
+    var len = Math.floor(sr * 2);
+    var buf = a.createBuffer(1, len, sr);
+    var data = buf.getChannelData(0);
+    var brown = 0;
+    for (var i = 0; i < len; i++) {
+      var white = Math.random() * 2 - 1;
+      brown = (brown + 0.02 * white) / 1.02;
+      data[i] = white * 0.65 + brown * 2.4;
+    }
+    noiseBuf = buf;
+  } catch (e) { return null; }
+  return noiseBuf;
+}
+
+function noise(a, o) {
+  var buf = getNoise(a);
+  if (!buf) return;
+  var at = o.at || (a.currentTime || 0);
+  var dur = o.dur || 0.2;
+  var vol = o.vol || 0.1;
+  try {
+    var src = a.createBufferSource();
+    src.buffer = buf;
+    var g = a.createGain();
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.linearRampToValueAtTime(vol, at + (o.attack || 0.004));
+    g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+    var node = src;
+    if (typeof a.createBiquadFilter === 'function') {
+      var flt = a.createBiquadFilter();
+      flt.type = o.filter || 'lowpass';
+      flt.frequency.setValueAtTime(o.ff0 || 1800, at);
+      if (o.ff1) flt.frequency.exponentialRampToValueAtTime(Math.max(40, o.ff1), at + dur);
+      if (o.q) flt.Q.value = o.q;
+      src.connect(flt);
+      flt.connect(g);
+    } else {
+      src.connect(g);
+    }
+    connectOut(a, g, o.wet || 0);
+    src.start(at, Math.random() * 1.2, dur + 0.02);
+  } catch (e) {}
+}
+
+/** 定音鼓 / 低频冲击：sub-bass + 瞬态噪点 */
+function impact(a, at, f0, f1, dur, vol) {
+  tone(a, { at: at, f0: f0, f1: f1, dur: dur, vol: vol, type: 'sine', attack: 0.003, wet: 0.28 });
+  tone(a, { at: at, f0: f0 * 1.5, f1: f1 * 1.2, dur: dur * 0.55, vol: vol * 0.35, type: 'triangle', attack: 0.002 });
+  noise(a, { at: at, dur: 0.09, vol: vol * 0.38, filter: 'lowpass', ff0: 900, ff1: 140, wet: 0.2 });
+}
+
+/** 和弦墙：锯齿叠加低通包络，模拟铜管齐奏 */
+function brass(a, at, freqs, dur, vol, wet) {
+  for (var i = 0; i < freqs.length; i++) {
+    tone(a, {
+      at: at, f0: freqs[i], dur: dur, vol: vol, type: 'sawtooth',
+      attack: 0.055, filter: 'lowpass', ff0: 3400, ff1: 1050, q: 0.7, wet: wet
+    });
+    tone(a, {
+      at: at, f0: freqs[i] * 0.5, dur: dur, vol: vol * 0.45, type: 'triangle',
+      attack: 0.06, wet: wet * 0.6
+    });
   }
 }
 
 var sfx = {
-  shoot: function () { beep(880, 0.07, 'triangle', 0.03, 520); },
-  hit: function () { beep(260, 0.06, 'square', 0.03, 120); },
-  boom: function () { beep(130, 0.3, 'sawtooth', 0.05, 45); },
+  // 金针发射：金属锐响 + 空气撕裂 + 低频托底
+  shoot: function () {
+    var a = ready(); if (!a) return;
+    var t = a.currentTime || 0;
+    tone(a, { at: t, f0: 1680, f1: 420, dur: 0.11, vol: 0.07, type: 'sine', attack: 0.002 });
+    tone(a, { at: t, f0: 2400, f1: 880, dur: 0.07, vol: 0.028, type: 'triangle', attack: 0.002 });
+    tone(a, { at: t, f0: 220, f1: 95, dur: 0.08, vol: 0.025, type: 'sine', attack: 0.002 });
+    noise(a, { at: t, dur: 0.07, vol: 0.03, filter: 'highpass', ff0: 2600, ff1: 900 });
+  },
+
+  // 命中福袋：清脆金属铿响
+  hit: function () {
+    var a = ready(); if (!a) return;
+    var t = a.currentTime || 0;
+    tone(a, { at: t, f0: 440, f1: 160, dur: 0.10, vol: 0.075, type: 'triangle', attack: 0.002 });
+    tone(a, { at: t, f0: 920, f1: 320, dur: 0.05, vol: 0.028, type: 'square', attack: 0.002 });
+    tone(a, { at: t, f0: 115, f1: 45, dur: 0.15, vol: 0.065, type: 'sine', attack: 0.002 });
+    noise(a, { at: t, dur: 0.06, vol: 0.05, filter: 'bandpass', ff0: 1900, q: 1.4, wet: 0.18 });
+  },
+
+  // 福袋炸裂：大片级低频轰鸣 + 双段爆裂 + 金属碎片尾音
+  boom: function () {
+    var a = ready(); if (!a) return;
+    var t = a.currentTime || 0;
+    impact(a, t, 135, 28, 0.72, 0.27);
+    tone(a, { at: t, f0: 82, f1: 24, dur: 0.95, vol: 0.16, type: 'sine', attack: 0.006, wet: 0.35 });
+    noise(a, { at: t, dur: 0.65, vol: 0.22, filter: 'lowpass', ff0: 2400, ff1: 120, wet: 0.55 });
+    noise(a, { at: t, dur: 0.16, vol: 0.09, filter: 'bandpass', ff0: 950, ff1: 260, q: 0.8 });
+    tone(a, { at: t, f0: 520, f1: 90, dur: 0.28, vol: 0.045, type: 'sawtooth', attack: 0.002, wet: 0.25 });
+    noise(a, { at: t + 0.09, dur: 0.34, vol: 0.09, filter: 'lowpass', ff0: 900, ff1: 90, wet: 0.4 });
+  },
+
+  // 金符拾取：五声上行琶音 + 能量充能
   power: function () {
-    beep(520, 0.1, 'triangle', 0.05, 880);
-    setTimeout(function () { beep(880, 0.12, 'triangle', 0.05, 1180); }, 90);
+    var a = ready(); if (!a) return;
+    var t = a.currentTime || 0;
+    var notes = [523.25, 587.33, 659.25, 783.99, 1046.5];
+    for (var i = 0; i < notes.length; i++) {
+      var at = t + i * 0.055;
+      tone(a, { at: at, f0: notes[i], dur: 0.24, vol: 0.075, type: 'triangle', attack: 0.004, wet: 0.4 });
+      tone(a, { at: at, f0: notes[i] * 2, dur: 0.14, vol: 0.022, type: 'sine', attack: 0.003, wet: 0.5 });
+    }
+    tone(a, { at: t, f0: 130.81, f1: 261.63, dur: 0.38, vol: 0.09, type: 'sine', attack: 0.01, wet: 0.2 });
   },
-  hurt: function () { beep(100, 0.4, 'sawtooth', 0.06, 40); },
+
+  // 受伤：重击 + 失真下坠
+  hurt: function () {
+    var a = ready(); if (!a) return;
+    var t = a.currentTime || 0;
+    impact(a, t, 145, 36, 0.48, 0.22);
+    tone(a, { at: t, f0: 250, f1: 55, dur: 0.42, vol: 0.085, type: 'sawtooth',
+      attack: 0.003, filter: 'lowpass', ff0: 1100, ff1: 180, wet: 0.3 });
+    noise(a, { at: t, dur: 0.34, vol: 0.15, filter: 'lowpass', ff0: 1600, ff1: 200, wet: 0.35 });
+  },
+
+  // 过关：定音鼓三连击 + 铜管大三和弦 + 高频星光 + 长混响
   level: function () {
-    var notes = [440, 660, 880];
-    for (var i = 0; i < notes.length; i++) {
-      (function (f, idx) {
-        setTimeout(function () { beep(f, 0.12, 'triangle', 0.05); }, idx * 90);
-      })(notes[i], i);
-    }
+    var a = ready(); if (!a) return;
+    var t = a.currentTime || 0;
+    impact(a, t, 150, 45, 0.34, 0.2);
+    impact(a, t + 0.14, 150, 45, 0.34, 0.17);
+    impact(a, t + 0.28, 160, 48, 0.45, 0.23);
+    brass(a, t + 0.30, [261.63, 329.63, 392.00, 523.25], 1.05, 0.052, 0.6);
+    tone(a, { at: t + 0.52, f0: 783.99, dur: 0.62, vol: 0.055, type: 'sine', attack: 0.008, wet: 0.65 });
+    tone(a, { at: t + 0.62, f0: 1046.5, dur: 0.72, vol: 0.05, type: 'sine', attack: 0.008, wet: 0.7 });
+    tone(a, { at: t + 0.30, f0: 65.41, dur: 1.25, vol: 0.11, type: 'sine', attack: 0.02, wet: 0.25 });
   },
+
+  // 福袋王登场：双定音鼓 + 张力不协和铜管 + 低频轰鸣
+  boss: function () {
+    var a = ready(); if (!a) return;
+    var t = a.currentTime || 0;
+    impact(a, t, 125, 34, 0.55, 0.26);
+    impact(a, t + 0.28, 130, 32, 0.65, 0.26);
+    brass(a, t + 0.05, [196.00, 207.65, 277.18], 1.35, 0.044, 0.55);
+    noise(a, { at: t, dur: 1.45, vol: 0.13, filter: 'lowpass', ff0: 700, ff1: 90, attack: 0.06, wet: 0.55 });
+  },
+
+  // 结算：庄重下行和弦 + 低音余韵
   end: function () {
-    var notes = [660, 520, 392];
+    var a = ready(); if (!a) return;
+    var t = a.currentTime || 0;
+    var notes = [392.00, 329.63, 261.63, 196.00];
     for (var i = 0; i < notes.length; i++) {
-      (function (f, idx) {
-        setTimeout(function () { beep(f, 0.18, 'triangle', 0.05); }, idx * 140);
-      })(notes[i], i);
+      var at = t + i * 0.16;
+      tone(a, { at: at, f0: notes[i], dur: 0.85, vol: 0.062, type: 'triangle', attack: 0.02, wet: 0.65 });
+      tone(a, { at: at, f0: notes[i] * 0.5, dur: 0.95, vol: 0.035, type: 'sine', attack: 0.03, wet: 0.4 });
     }
+    tone(a, { at: t, f0: 98.00, f1: 65.41, dur: 1.5, vol: 0.11, type: 'sine', attack: 0.04, wet: 0.4 });
   }
 };
+
+/** 战斗氛围节奏层：由主循环按帧驱动，暂停/切后台自动静默，不额外开定时器 */
+function updateMusic(level) {
+  var a = ready();
+  if (!a) return;
+  musicFrame++;
+  var every = Math.max(26, 46 - (level - 1) * 2);
+  if (musicFrame % every !== 0) return;
+  var t = a.currentTime || 0;
+  var idx = (Math.floor(musicFrame / every) + level) % PENTA.length;
+  tone(a, { at: t, f0: 96, f1: 42, dur: 0.20, vol: 0.048, type: 'sine', attack: 0.003 });
+  tone(a, { at: t, f0: PENTA[idx], dur: 0.32, vol: 0.026, type: 'triangle', attack: 0.008, wet: 0.45 });
+  if (level >= 3 && musicFrame % (every * 2) === 0) {
+    noise(a, { at: t, dur: 0.06, vol: 0.014, filter: 'highpass', ff0: 4200 });
+  }
+}
+
+function resetMusic() { musicFrame = 0; }
 
 function suspend() {
   suspended = true;
@@ -114,6 +394,8 @@ module.exports = {
   init: init,
   unlock: unlock,
   sfx: sfx,
+  updateMusic: updateMusic,
+  resetMusic: resetMusic,
   suspend: suspend,
   resume: resume,
   setMuted: setMuted,

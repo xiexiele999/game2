@@ -158,6 +158,7 @@ function spawnBoss() {
   };
   bossPending = false;
   banner('福袋王来袭', C.gold);
+  audio.sfx.boss();
   platform.vibrateLight();
 }
 
@@ -247,6 +248,7 @@ function reset() {
   sheep.cool = 0; sheep.rapid = 0; sheep.triple = 0; sheep.shield = 0;
   sheep.inv = 90;
   sheep.trail = [];
+  audio.resetMusic();
   bg.init();
 }
 
@@ -443,6 +445,7 @@ function update(dt) {
   if (state !== 'play') return;
 
   elapsed += dt;
+  audio.updateMusic(level);
   if (restFrames > 0) restFrames--;
 
   if (dragX !== null) sheep.x += (dragX - sheep.x) * 0.35;
