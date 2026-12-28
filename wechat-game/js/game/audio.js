@@ -2,7 +2,7 @@
  * js/game/audio.js — 基于 wx.createWebAudioContext 的代码合成音效
  * 不加载任何音频文件；低版本基础库无 WebAudioContext 时静默降级。
  */
-var adapter = require('../platform/wx-adapter.js');
+var adapter = require('../platform/platform.js');
 var cfg = require('../core/config.js');
 
 var actx = null;

@@ -1,0 +1,87 @@
+# 微信 / 抖音小游戏双端差异对照表（瑞羊迎福）
+
+> 核对日期：2026-12-28。来源：微信开放文档小游戏专区（developers.weixin.qq.com/minigame/dev）、抖音开放平台小游戏文档（developer.open-douyin.com / partner.open-douyin.com）。平台能力与政策会变动，提审前请按文末官方入口复核。
+>
+> 本项目的所有平台调用统一收口在 `js/platform/platform.js`，业务模块（`game.js`、`js/game/*.js`、`js/render/*.js`）禁止直接写 `wx.` / `tt.`。
+
+## 1. 工程入口与配置
+
+| 维度 | 微信小游戏 | 抖音小游戏 | 本项目处理 |
+| --- | --- | --- | --- |
+| 全局对象 | `wx` | `tt` | `platform.js` 启动时自动检测，暴露 `platform.name()` 返回 `wechat` / `douyin` / `unknown` |
+| 主入口 | `game.js`（`game.json`、`project.config.json` 为核心配置） | 同左 | 保留 `app.js`/`app.json` 作应用层配置与生命周期分发，由 `game.js` 显式 `require` |
+| 竖屏配置 | `game.json`: `"deviceOrientation": "portrait"` | 同左 | 两端一致 |
+| 开放数据域配置 | `game.json`: `"openDataContext": "open-data-context"` | 同名字段 | 两端一致，目录内 `index.js` 为独立入口 |
+| 分包字段 | `subpackages`（`subPackages` 也支持） | `subPackages`（驼峰） | 本项目无分包；后续分包时注意字段命名 |
+| 开发者工具项目配置 | `project.config.json` + `project.private.config.json` | 抖音开发者工具项目配置 | 当前仓库文件面向微信；移植抖音时用抖音工具导入 `game.js` 所在目录 |
+
+## 2. 画布、触摸与音频
+
+| 能力 | 微信 | 抖音 | 本项目适配 |
+| --- | --- | --- | --- |
+| 上屏画布 | `wx.createCanvas()`，首次调用为上屏 canvas | `tt.createCanvas()`，同左 | `platform.createCanvas()`，按 `getSystemInfoSync().windowWidth/Height` 等比缩放 480×640 设计区 |
+| 触摸事件 | `wx.onTouchStart/Move/End/Cancel`，`res.touches` / `changedTouches` 含 `identifier/clientX/clientY` | 同名同结构 | `platform.onTouch*`，主域按 `identifier` 跟踪首个触点，避免多点干扰 |
+| 合成音效 | `wx.createWebAudioContext()`（基础库 2.19.0+），支持 `createOscillator/createGain/suspend/resume` | `tt.createWebAudioContext()` / `tt.getAudioContext()`（不同基础库版本支持度不同） | `platform.createAudioContext()` 优先 `createWebAudioContext`，缺失时静默降级；音效全部振荡器合成，零音频文件 |
+| 震动 | `wx.vibrateShort({type:'light'})` | `tt.vibrateShort({type:'light'})` | `platform.vibrateLight()`，PC 端或不支持时静默忽略 |
+
+## 3. 生命周期与应用级事件
+
+| 事件 | 微信 | 抖音 | 差异与本项目处理 |
+| --- | --- | --- | --- |
+| 回前台 / 切后台 | `wx.onShow` / `wx.onHide` | `tt.onShow` / `tt.onHide` | `app.js` 统一分发；`onHide` 停止帧循环 + 倒计时冻结 + 音频 `suspend`，`onShow` 恢复循环与音频并保留暂停页由玩家点「继续游戏」 |
+| 音频中断 | `wx.onAudioInterruptionBegin/End` | 对应系统中断能力支持度不同 | 有则注册，无则降级；中断时同样进入暂停 |
+| **广告与生命周期冲突** | 广告一般不触发 `onShow/onHide` | **抖音 iOS 端激励视频播放/关闭会触发 `onShow`/`onHide`，安卓不会** | `main.js` 在 `ads.isShowing()` 为真时忽略后台/前台事件，改由广告 `onPause/onResume` 回调接管，避免误暂停或提前恢复 |
+| 错误监听 | `wx.onError`、`wx.onUnhandledRejection` | 同左 | 统一在 `platform.registerAppLifecycle()` 注册 |
+| 隐私授权 | `wx.requirePrivacyAuthorize`（隐私协议场景） | `tt.getPrivacyAuthorize` / 平台隐私接口 | `platform.checkPrivacy()` 封装差异，无该能力时直接通过 |
+| 版本更新 | `wx.getUpdateManager` | 抖音对应更新能力 | `platform.getUpdateManager()` 提供统一出口，缺失返回 `null` |
+
+## 4. 排行榜与开放数据域
+
+| 维度 | 微信 | 抖音 | 本项目实现 |
+| --- | --- | --- | --- |
+| 上报分数（主域） | `wx.setUserCloudStorage({KVDataList:[{key,value}]})` | `tt.setUserCloudStorage({KVDataList:[{key,value}]})` | `rank.uploadScore()` 通过 `platform.setUserCloudStorage()` 上报 `key='score'`，`value` 必须是**字符串** |
+| 获取好友数据（开放数据域） | `wx.getFriendCloudStorage({keyList:['score']})` → `res.data` | `tt.getCloudStorageByRelation({type:'friend',keyList:['score']})` → `res.data` | `open-data-context/index.js` 自动检测 `wx`/`tt` 分发；两者返回项均为 `{nickname, avatarUrl, openid, KVDataList}` |
+| 挑战榜（可选） | 无同名接口 | `type:'group'` + `extra:{sortKey,groupId}` + `tt.setUserGroup`，**key 需后台配置为排行榜标识**，value 需符合 `ttgame.score/update_time` 格式 | 当前仅用好友榜；若要做群挑战榜需按抖音后台规范单独上报 |
+| 单向通信 | 主域 `getOpenDataContext().postMessage` → 开放域 `wx.onMessage` | 同左（`tt.getOpenDataContext` / `tt.onMessage`） | `rank.open()` 设置 `sharedCanvas` 宽高并 `postMessage({type:'showRank'})`；开放域清空/绘制用 `hideRank`/`showRank` |
+| sharedCanvas 限制 | 宽高只能在主域设置；重设会清空；主域不能 `getContext()`；只能 `drawImage` 到上屏 canvas | 同左，且上屏 canvas 与 sharedCanvas 不能互相作为纹理源 | `rank.drawTo()` 每帧将 sharedCanvas 绘到主屏面板区域；开放域收到消息先同步绘制「加载中」占位，避免黑块 |
+| 开放域隔离 | 主域与开放域**不能相互 require**，开放域仅能调用受限 API | 同左 | `open-data-context/index.js` 完全自包含，零 require |
+| 托管数据限制 | 每用户 ≤128 个 KV；单项 key+value ≤1KB，key ≤128B | 同左 | 只写 1 个 `score` key，远低于上限 |
+
+## 5. 广告接入
+
+| 维度 | 微信 | 抖音 | 本项目实现 |
+| --- | --- | --- | --- |
+| 开通前提 | 流量主 + 创建广告位获取 `adUnitId` | 流量主 + 创建广告位获取 `adUnitId` | `js/platform/config.js` 中 `rewardUnitId` / `interstitialUnitId` 留空即自动降级（隐藏按钮、不弹广告、不误发奖励） |
+| 激励视频 | `wx.createRewardedVideoAd({adUnitId})` 全局单例，基础库 2.0.4+；需显式 `load()`；`onClose(res)` 的 `res.isEnded`（2.1.0+）标识是否完整观看 | `tt.createRewardedVideoAd({adUnitId})` 全局单例，基础库 1.3.0+；首次创建**不自动加载也不抛事件**，必须先 `load()`；`onClose(res).isEnded` 同义 | `ads.js` 创建后即 `load()`，仅 `isEnded === true` 才触发 `onRewardComplete()`（分数翻倍 + 上报排行榜）；失败时恢复游戏且不发奖。抖音另有「录屏分享激励」替代行为，按 `onClose` 统一处理 |
+| 插屏广告 | `wx.createInterstitialAd({adUnitId})`，基础库 2.6.0+；每次 `create` 返回新实例 | `tt.createInterstitialAd({adUnitId})`，基础库 1.71.0+；**实例展示一次后自动销毁**；仅抖音宿主支持（头条等不支持） | 统一「每次新建实例 → `load()` → `show()` → `destroy()`」，规避复用差异；仅在结算页调用，单局最多 1 次、间隔 ≥30s |
+| 频率/场景限制 | 平台侧频控 | 启动 15s 内不可展示插屏；两次插屏 ≥30s；错误码 2001/2002/2003 为频控 | `ads.canShowInterstitial()` 主动节流，错误静默忽略；不在对局中弹插屏 |
+| PC 端 | 部分能力受限 | 抖音 PC **不支持广告接口**，会返回不支持错误码 | 按钮仅在 `canShowReward()` 为真时出现；PC 自动隐藏 |
+
+## 6. 包体与上传限制（官方核对值，2026-12-28）
+
+| 平台 | 主包 | 整体上限 | 单分包 | 开放数据域 |
+| --- | --- | --- | --- | --- |
+| 微信小游戏 | ≤ 4MB | 主包 + 所有分包 ≤ 30MB | 普通分包不限；独立分包 ≤ 4MB | 目录不可设为分包 |
+| 抖音小游戏 | ≤ 4MB | 未开通虚拟支付 ≤ 20MB；开通后 ≤ 30MB | 未开通虚拟支付 ≤ 20MB；开通后 ≤ 30MB | 开放数据域目录 ≤ 4MB |
+
+本项目 100% 代码内绘制、无任何图片/音频素材，代码包远低于上限。
+
+## 7. 移植到抖音的落地清单
+
+1. 用抖音开发者工具导入 `wechat-game` 目录（入口 `game.js`），`game.json` 的 `deviceOrientation` 与 `openDataContext` 可直接复用。
+2. 在抖音开放平台开通「商业化 → 流量主」，创建激励视频与插屏广告位，把 `adUnitId` 填入 `js/platform/config.js`。
+3. 若启用群挑战排行榜，需在后台配置排行榜 key 并改用 `tt.setUserGroup` + `type:'group'` 上报规范格式。
+4. 真机验证广告（抖音开发者工具暂不支持调试广告 API）与 iOS 端广告触发 `onShow/onHide` 的防抖逻辑。
+5. 主体资质、隐私协议、防沉迷与内容审核按抖音小游戏现行规范办理；个人主体无法开通虚拟支付。
+
+## 8. 官方文档入口
+
+- 微信小游戏开发指南：https://developers.weixin.qq.com/minigame/dev/guide/develop/start.html
+- 微信小游戏配置：https://developers.weixin.qq.com/minigame/dev/reference/configuration/app.html
+- 微信开放数据域：https://developers.weixin.qq.com/minigame/dev/guide/open-ability/opendata/basic
+- 微信激励视频广告：https://developers.weixin.qq.com/minigame/dev/api/ad/wx.createRewardedVideoAd.html
+- 微信分包加载：https://developers.weixin.qq.com/minigame/dev/guide/base-ability/subPackage/useSubPackage.html
+- 抖音开放数据域：https://developer.open-douyin.com/docs/resource/zh-CN/mini-game/develop/open-capacity/relationship-chain/open-data-base
+- 抖音激励视频广告：https://developer.open-douyin.com/docs/resource/zh-CN/mini-game/develop/open-capacity/ads/tt-create-rewarded-video-ad/
+- 抖音插屏广告：https://developer.open-douyin.com/m/docs/resource/zh-CN/mini-game/develop/api/javascript-api/ads/tt-create-interstitial-ad
+- 抖音代码包/分包：https://developer.open-douyin.com/m/docs/resource/zh-CN/mini-game/develop/guide/basic-function/subpackages/introduction

@@ -1,5 +1,5 @@
 /**
- * js/game/ui.js — Canvas 版 HUD / 倒计时 / 开始 / 暂停 / 结束界面与按钮命中检测
+ * js/game/ui.js — Canvas 版 HUD / 倒计时 / 开始 / 暂停 / 结束 / 排行榜界面与按钮命中检测
  * 微信小游戏无 DOM，所有界面均在 Canvas 内绘制。
  */
 var cfg = require('../core/config.js');
@@ -7,6 +7,8 @@ var C = cfg.C;
 var FONT = cfg.FONT;
 var NUM_FONT = cfg.NUM_FONT;
 var W = cfg.W, H = cfg.H;
+
+var RANK_RECT = { x: 40, y: 100, w: 400, h: 440 };
 
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
@@ -26,9 +28,13 @@ function text(ctx, str, x, y, size, color, align, font, bold) {
   ctx.fillText(str, x, y);
 }
 
-function getButtons(state, muted) {
+function getButtons(state, opts) {
+  opts = opts || {};
   if (state === 'start') {
-    return [{ id: 'start', x: 120, y: 444, w: 240, h: 54, label: '开始寻福', style: 'gold' }];
+    return [
+      { id: 'start', x: 120, y: 452, w: 240, h: 48, label: '开始寻福', style: 'gold' },
+      { id: 'rank', x: 150, y: 510, w: 180, h: 38, label: '好友排行', style: 'ghost' }
+    ];
   }
   if (state === 'pause') {
     return [
@@ -38,15 +44,23 @@ function getButtons(state, muted) {
     ];
   }
   if (state === 'over') {
-    return [
-      { id: 'restart', x: 120, y: 396, w: 240, h: 52, label: '重新开始', style: 'gold' },
-      { id: 'exit', x: 150, y: 460, w: 180, h: 42, label: '返回主界面', style: 'ghost' }
-    ];
+    var buttons = [];
+    var y = 378;
+    if (opts.canReward && !opts.doubled) {
+      buttons.push({ id: 'reward', x: 110, y: 354, w: 260, h: 44, label: '看广告 · 分数翻倍', style: 'red' });
+      y = 408;
+    }
+    buttons.push({ id: 'restart', x: 120, y: y, w: 240, h: 48, label: '重新开始', style: 'gold' });
+    buttons.push({ id: 'rank', x: 82, y: y + 58, w: 150, h: 40, label: '好友排行', style: 'ghost' });
+    buttons.push({ id: 'exit', x: 248, y: y + 58, w: 150, h: 40, label: '返回主界面', style: 'ghost' });
+    return buttons;
   }
-  // play 状态：右上角暂停 / 静音
+  if (state === 'rank') {
+    return [{ id: 'closeRank', x: 130, y: 554, w: 220, h: 44, label: '返回', style: 'gold' }];
+  }
   return [
     { id: 'pause', x: 430, y: 100, w: 36, h: 36, label: 'II', style: 'icon' },
-    { id: 'mute', x: 430, y: 144, w: 36, h: 36, label: muted ? '×' : '♪', style: 'icon' }
+    { id: 'mute', x: 430, y: 144, w: 36, h: 36, label: opts.muted ? '×' : '♪', style: 'icon' }
   ];
 }
 
@@ -137,11 +151,32 @@ function drawPanel(ctx, x, y, w, h) {
   ctx.restore();
 }
 
-function drawOverlay(ctx, state, data) {
+/** 排行榜外框与降级文案；sharedCanvas 由主域在调用本函数后绘制到 RANK_RECT 内 */
+function drawRankFrame(ctx, localBest, available) {
+  ctx.save();
+  ctx.fillStyle = 'rgba(16,7,20,.88)';
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = C.gold;
+  ctx.lineWidth = 3;
+  roundRect(ctx, RANK_RECT.x - 2, RANK_RECT.y - 2, RANK_RECT.w + 4, RANK_RECT.h + 4, 14);
+  ctx.stroke();
+  if (!available) {
+    ctx.fillStyle = '#0b0a1f';
+    roundRect(ctx, RANK_RECT.x, RANK_RECT.y, RANK_RECT.w, RANK_RECT.h, 12);
+    ctx.fill();
+    text(ctx, '✦ 好友福榜 ✦', W / 2, RANK_RECT.y + 48, 22, C.lightGold, 'center', FONT, true);
+    text(ctx, '当前运行环境不支持好友排行榜', W / 2, RANK_RECT.y + 160, 13, C.muted);
+    text(ctx, '本地历史最高分：' + localBest, W / 2, RANK_RECT.y + 200, 16, C.lightGold, 'center', NUM_FONT, true);
+    text(ctx, '将项目导入微信 / 抖音开发者工具即可查看好友榜', W / 2, RANK_RECT.y + 240, 11, C.muted);
+  }
+  ctx.restore();
+}
+
+function drawOverlay(ctx, state, opts) {
   ctx.save();
   ctx.fillStyle = 'rgba(16,7,20,.86)';
   ctx.fillRect(0, 0, W, H);
-  var buttons = getButtons(state, data.muted);
+  var buttons = getButtons(state, opts);
 
   if (state === 'start') {
     drawPanel(ctx, 34, 58, 412, 524);
@@ -169,25 +204,28 @@ function drawOverlay(ctx, state, data) {
       text(ctx, lines[i][1], 138, ly, 12, C.cream, 'left');
     }
 
-    text(ctx, '连 连发    三 三向    盾 护盾', W / 2, 436, 11, C.muted);
+    text(ctx, '连 连发    三 三向    盾 护盾', W / 2, 434, 11, C.muted);
     drawButton(ctx, buttons[0]);
-    text(ctx, '历史最高分：' + data.best, W / 2, 528, 12, C.lightGold);
-    text(ctx, '轻点屏幕开始 · 拖动移动 · 点击发射', W / 2, 556, 10, C.muted);
+    drawButton(ctx, buttons[1]);
+    text(ctx, '历史最高分：' + opts.best, W / 2, 564, 12, C.lightGold);
   } else if (state === 'pause') {
     drawPanel(ctx, 54, 182, 372, 290);
     text(ctx, '暂停中', W / 2, 234, 30, C.lightGold, 'center', FONT, true);
-    text(ctx, data.pauseReason === 'hide' ? '已切到后台，游戏自动暂停' : '福袋暂歇，稍后再战',
+    text(ctx, opts.pauseReason === 'hide' ? '已切到后台，游戏自动暂停' : '福袋暂歇，稍后再战',
       W / 2, 274, 12, C.muted);
     for (var j = 0; j < buttons.length; j++) drawButton(ctx, buttons[j]);
   } else if (state === 'over') {
-    drawPanel(ctx, 44, 132, 392, 392);
-    text(ctx, data.overTitle, W / 2, 182, 28, C.lightGold, 'center', FONT, true);
-    text(ctx, '最终分数', W / 2, 230, 12, C.muted);
-    text(ctx, String(data.finalScore), W / 2, 278, 44, C.lightGold, 'center', NUM_FONT, true);
-    text(ctx, '波次  ' + data.finalLvl + '       最高分  ' + data.finalBest,
-      W / 2, 336, 14, C.cream);
-    if (data.newRecord) {
-      text(ctx, '★ 刷新最高纪录 ★', W / 2, 370, 12, C.lightGold, 'center', FONT, true);
+    drawPanel(ctx, 44, 112, 392, 440);
+    text(ctx, opts.overTitle, W / 2, 160, 28, C.lightGold, 'center', FONT, true);
+    text(ctx, '最终分数', W / 2, 206, 12, C.muted);
+    text(ctx, String(opts.finalScore), W / 2, 254, 44, C.lightGold, 'center', NUM_FONT, true);
+    text(ctx, '波次  ' + opts.finalLvl + '       最高分  ' + opts.finalBest,
+      W / 2, 308, 14, C.cream);
+    if (opts.newRecord) {
+      text(ctx, '★ 刷新最高纪录 ★', W / 2, 338, 12, C.lightGold, 'center', FONT, true);
+    }
+    if (opts.doubled) {
+      text(ctx, '★ 已看广告，分数翻倍 ★', W / 2, 376, 12, C.green, 'center', FONT, true);
     }
     for (var k = 0; k < buttons.length; k++) drawButton(ctx, buttons[k]);
   }
@@ -199,10 +237,12 @@ function drawBanner(ctx, txt, color) {
 }
 
 module.exports = {
+  RANK_RECT: RANK_RECT,
   getButtons: getButtons,
   hitTest: hitTest,
   drawButton: drawButton,
   drawHUD: drawHUD,
+  drawRankFrame: drawRankFrame,
   drawOverlay: drawOverlay,
   drawBanner: drawBanner
 };

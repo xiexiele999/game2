@@ -2,27 +2,29 @@
  * js/game/main.js — 瑞羊迎福微信小游戏主控
  * 职责：画布与视口适配、触摸输入分发、状态机、主循环、碰撞与计分、生命周期挂钩
  */
-var adapter = require('../platform/wx-adapter.js');
+var platform = require('../platform/platform.js');
 var app = require('../../app.js');
 var cfg = require('../core/config.js');
 var bg = require('../render/background.js');
 var sprites = require('../render/sprites.js');
 var audio = require('./audio.js');
 var ui = require('./ui.js');
+var ads = require('./ads.js');
+var rank = require('./rank.js');
 
 var W = cfg.W, H = cfg.H, C = cfg.C;
 
-var sys = adapter.getSystemInfo();
+var sys = platform.getSystemInfo();
 var screenW = sys.windowWidth || 375;
 var screenH = sys.windowHeight || 667;
-var canvas = adapter.createCanvas();
-if (!canvas) {
-  throw new Error('wx.createCanvas failed: no display canvas available');
+var canvas = platform.createCanvas();
+var ctx = null;
+if (canvas) {
+  canvas.width = screenW;
+  canvas.height = screenH;
+  ctx = canvas.getContext('2d');
+  if (ctx && ctx.imageSmoothingEnabled !== undefined) ctx.imageSmoothingEnabled = false;
 }
-canvas.width = screenW;
-canvas.height = screenH;
-var ctx = canvas.getContext('2d');
-if (ctx && ctx.imageSmoothingEnabled !== undefined) ctx.imageSmoothingEnabled = false;
 
 var scale = Math.min(screenW / W, screenH / H);
 var offsetX = (screenW - W * scale) / 2;
@@ -33,6 +35,7 @@ var pauseReason = '';
 var score = 0, level = 1, lives = 3, frame = 0, lastSpawn = 0, shake = 0;
 var timeLeft = cfg.LIMIT, elapsed = 0, bannerT = 0, bannerTxt = '', bannerColor = C.lightGold;
 var overTitle = '时间到！', newRecord = false;
+var doubled = false, rankPrevState = 'start';
 var best = 0;
 
 var sheep = {
@@ -50,9 +53,24 @@ function px(v) { return Math.round(v); }
 function toDesignX(clientX) { return (clientX - offsetX) / scale; }
 function toDesignY(clientY) { return (clientY - offsetY) / scale; }
 
+function uiOpts() {
+  return {
+    muted: audio.isMuted(),
+    canReward: ads.canShowReward(),
+    doubled: doubled,
+    best: best,
+    pauseReason: pauseReason,
+    overTitle: overTitle,
+    finalScore: score,
+    finalLvl: level,
+    finalBest: best,
+    newRecord: newRecord
+  };
+}
+
 function loadBest() {
-  var v = adapter.getStorage(cfg.STORAGE.best);
-  if (v === null || v === undefined || v === '') v = adapter.getStorage(cfg.STORAGE.legacyBest);
+  var v = platform.getStorage(cfg.STORAGE.best);
+  if (v === null || v === undefined || v === '') v = platform.getStorage(cfg.STORAGE.legacyBest);
   var n = +(v || 0);
   return isNaN(n) || n < 0 ? 0 : n;
 }
@@ -122,7 +140,7 @@ function spawnBoss() {
   };
   bossPending = false;
   banner('福袋王来袭', C.gold);
-  adapter.vibrateLight();
+  platform.vibrateLight();
 }
 
 function dropPower(x, y) {
@@ -142,7 +160,7 @@ function grantPower(t) {
   pop(sheep.x, sheep.y - 32, t === 'rapid' ? '连发' : (t === 'triple' ? '三向' : '护盾'),
     sprites.powerColor(t));
   audio.sfx.power();
-  adapter.vibrateLight();
+  platform.vibrateLight();
 }
 
 function checkLevel() {
@@ -169,7 +187,7 @@ function hurt() {
     burst(sheep.x, sheep.y, C.gold, 18, 4);
     audio.sfx.hit();
     shake = 10;
-    adapter.vibrateLight();
+    platform.vibrateLight();
     return;
   }
   lives--;
@@ -177,14 +195,14 @@ function hurt() {
   shake = 16;
   audio.sfx.hurt();
   burst(sheep.x, sheep.y, C.brightRed, 26, 5);
-  adapter.vibrateLight();
+  platform.vibrateLight();
   if (lives <= 0) gameOver('lives');
 }
 
 function reset() {
   score = 0; level = 1; lives = 3; frame = 0; lastSpawn = 0; shake = 0;
   timeLeft = cfg.LIMIT; elapsed = 0; bannerT = 0; bannerTxt = '';
-  overTitle = '时间到！'; newRecord = false;
+  overTitle = '时间到！'; newRecord = false; doubled = false;
   bullets = []; ebullets = []; bags = []; particles = []; pops = []; powerups = [];
   boss = null; bossPending = false;
   activeTouchId = null; dragX = null; autoFire = false; pauseReason = '';
@@ -216,11 +234,45 @@ function gameOver(reason) {
   newRecord = score > best;
   if (newRecord) {
     best = score;
-    adapter.setStorage(cfg.STORAGE.best, best);
+    platform.setStorage(cfg.STORAGE.best, best);
     app.globalData.best = best;
   }
   overTitle = reason === 'time' ? '时间到！' : '福袋撞破啦';
-  adapter.vibrateLight();
+  platform.vibrateLight();
+  rank.uploadScore(score);
+  platform.reportAnalytics('game_over', { score: score, level: level, reason: reason });
+  // 延时展示插屏，先让玩家看到结算页；广告未配置或频率受限时自动跳过
+  setTimeout(function () {
+    if (state === 'over') ads.showInterstitial();
+  }, 500);
+}
+
+function openRank() {
+  rankPrevState = state === 'rank' ? 'start' : state;
+  state = 'rank';
+  activeTouchId = null;
+  dragX = null;
+  autoFire = false;
+  rank.open();
+  platform.reportAnalytics('rank_open');
+}
+
+function closeRank() {
+  rank.close();
+  state = rankPrevState || 'start';
+  lastTs = 0;
+}
+
+function onRewardComplete() {
+  score *= 2;
+  doubled = true;
+  if (score > best) {
+    best = score;
+    platform.setStorage(cfg.STORAGE.best, best);
+    app.globalData.best = best;
+  }
+  rank.uploadScore(score);
+  platform.reportAnalytics('reward_complete', { score: score });
 }
 
 function togglePause() {
@@ -244,6 +296,9 @@ function handleButton(id) {
     case 'exit': exitToMenu(); break;
     case 'pause': togglePause(); break;
     case 'mute': audio.toggleMute(); break;
+    case 'rank': openRank(); break;
+    case 'closeRank': closeRank(); break;
+    case 'reward': ads.showReward(onRewardComplete); break;
     default: break;
   }
 }
@@ -254,7 +309,7 @@ function onTouchStart(res) {
   if (!list || !list.length) return;
   var t = list[0];
   var x = toDesignX(t.clientX), y = toDesignY(t.clientY);
-  var hit = ui.hitTest(x, y, ui.getButtons(state, audio.isMuted()));
+  var hit = ui.hitTest(x, y, ui.getButtons(state, uiOpts()));
   if (hit) {
     handleButton(hit.id);
     return;
@@ -294,6 +349,8 @@ function onTouchEnd(res) {
 }
 
 function pauseForBackground(reason) {
+  // 抖音 iOS 广告播放/关闭会触发 onHide/onShow，广告期间由 ads 的回调统一接管
+  if (ads.isShowing()) return;
   audio.suspend();
   if (state === 'play' || state === 'pause') {
     state = 'pause';
@@ -307,9 +364,33 @@ function pauseForBackground(reason) {
 }
 
 function resumeFromBackground() {
+  if (ads.isShowing()) return;
   app.globalData.pausedByHide = false;
   if (!audio.isMuted()) audio.resume();
   if (state === 'pause') pauseReason = '';
+  startLoop();
+}
+
+function pauseForAd() {
+  audio.suspend();
+  if (state === 'play') {
+    state = 'pause';
+    pauseReason = 'ad';
+    activeTouchId = null;
+    dragX = null;
+    autoFire = false;
+  }
+  stopLoop();
+  draw();
+}
+
+function resumeForAd() {
+  if (!audio.isMuted() && !(state === 'pause' && pauseReason === 'hide')) audio.resume();
+  if (state === 'pause' && pauseReason === 'ad') {
+    state = 'play';
+    pauseReason = '';
+  }
+  lastTs = 0;
   startLoop();
 }
 
@@ -465,6 +546,7 @@ function update(dt) {
 }
 
 function draw() {
+  if (!ctx) return;
   ctx.fillStyle = '#070614';
   ctx.fillRect(0, 0, screenW, screenH);
   ctx.save();
@@ -520,15 +602,15 @@ function draw() {
       score: score, level: level, lives: lives, best: best,
       timeLeft: timeLeft, state: state
     });
-    var ctrlBtns = ui.getButtons('play', audio.isMuted());
+    var ctrlBtns = ui.getButtons('play', uiOpts());
     for (var cbi = 0; cbi < ctrlBtns.length; cbi++) ui.drawButton(ctx, ctrlBtns[cbi]);
   }
-  if (state === 'start' || state === 'pause' || state === 'over') {
-    ui.drawOverlay(ctx, state, {
-      best: best, muted: audio.isMuted(), pauseReason: pauseReason,
-      overTitle: overTitle, finalScore: score, finalLvl: level,
-      finalBest: best, newRecord: newRecord
-    });
+  if (state === 'rank') {
+    ui.drawRankFrame(ctx, rank.getLocalBest(), rank.isAvailable());
+    rank.drawTo(ctx, ui.RANK_RECT.x, ui.RANK_RECT.y);
+    ui.drawButton(ctx, ui.getButtons('rank')[0]);
+  } else if (state === 'start' || state === 'pause' || state === 'over') {
+    ui.drawOverlay(ctx, state, uiOpts());
   }
   ctx.restore();
 }
@@ -539,29 +621,36 @@ function loop(ts) {
   lastTs = ts;
   update(dt);
   draw();
-  rafId = adapter.onFrame(loop);
+  rafId = platform.onFrame(loop);
 }
 
 function startLoop() {
   if (running) return;
   running = true;
   lastTs = 0;
-  if (rafId !== null) { adapter.cancelFrame(rafId); rafId = null; }
-  rafId = adapter.onFrame(loop);
+  if (rafId !== null) { platform.cancelFrame(rafId); rafId = null; }
+  rafId = platform.onFrame(loop);
 }
 
 function stopLoop() {
   running = false;
-  if (rafId !== null) { adapter.cancelFrame(rafId); rafId = null; }
+  if (rafId !== null) { platform.cancelFrame(rafId); rafId = null; }
 }
 
 /** 游戏入口，由 game.js 调用 */
 function start() {
-  app.globalData.launchOptions = adapter.getLaunchOptions();
+  app.globalData.launchOptions = platform.getLaunchOptions();
+  app.globalData.platform = platform.name();
   best = loadBest();
   app.globalData.best = best;
   audio.init();
   bg.init();
+  rank.init(best);
+  ads.init({ onPause: pauseForAd, onResume: resumeForAd });
+  platform.checkPrivacy(function () {}, function (res) {
+    console.warn('[game] privacy authorize declined:', res && res.errMsg ? res.errMsg : res);
+  });
+  platform.reportAnalytics('game_start', { platform: platform.name() });
 
   app.registerLifecycle({
     onShow: resumeFromBackground,
@@ -571,12 +660,12 @@ function start() {
     onError: function (msg) { console.error('[game] runtime error:', msg); },
     onUnhandledRejection: function (res) { console.error('[game] unhandled rejection:', res); }
   });
-  adapter.registerAppLifecycle();
+  platform.registerAppLifecycle();
 
-  adapter.onTouchStart(onTouchStart);
-  adapter.onTouchMove(onTouchMove);
-  adapter.onTouchEnd(onTouchEnd);
-  adapter.onTouchCancel(onTouchEnd);
+  platform.onTouchStart(onTouchStart);
+  platform.onTouchMove(onTouchMove);
+  platform.onTouchEnd(onTouchEnd);
+  platform.onTouchCancel(onTouchEnd);
 
   draw();
   startLoop();
@@ -589,6 +678,9 @@ module.exports = {
     return {
       state: state, score: score, level: level, lives: lives,
       timeLeft: timeLeft, best: best, pausedByHide: pauseReason,
+      doubled: doubled, platform: platform.name(),
+      rankAvailable: rank.isAvailable(),
+      canReward: ads.canShowReward(),
       canvasSize: [screenW, screenH], scale: scale,
       offset: [offsetX, offsetY]
     };
