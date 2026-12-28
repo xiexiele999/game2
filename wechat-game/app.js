@@ -5,13 +5,13 @@
  */
 var DEFAULT_CONFIG = {
   name: '瑞羊迎福',
-  version: '1.0.0',
+  version: '1.1.0',
   designWidth: 480,
   designHeight: 640,
-  limitSeconds: 30,
   storageKeys: {
     best: 'ruiYangYingFuBest',
     legacyBest: 'ruiTuYingFuBest',
+    bestLevel: 'ruiYangYingFuBestLevel',
     muted: 'ruiYangYingFuMuted'
   }
 };
@@ -20,7 +20,7 @@ var config = DEFAULT_CONFIG;
 try {
   var fileConfig = require('./app.json');
   if (fileConfig && typeof fileConfig === 'object') {
-    var keys = ['name', 'version', 'description', 'designWidth', 'designHeight', 'limitSeconds'];
+    var keys = ['name', 'version', 'description', 'designWidth', 'designHeight'];
     for (var i = 0; i < keys.length; i++) {
       if (fileConfig[keys[i]] !== undefined) config[keys[i]] = fileConfig[keys[i]];
     }
@@ -28,6 +28,7 @@ try {
       config.storageKeys = {
         best: fileConfig.storageKeys.best || DEFAULT_CONFIG.storageKeys.best,
         legacyBest: fileConfig.storageKeys.legacyBest || DEFAULT_CONFIG.storageKeys.legacyBest,
+        bestLevel: fileConfig.storageKeys.bestLevel || DEFAULT_CONFIG.storageKeys.bestLevel,
         muted: fileConfig.storageKeys.muted || DEFAULT_CONFIG.storageKeys.muted
       };
     }

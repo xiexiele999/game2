@@ -33,10 +33,11 @@ var offsetY = (screenH - H * scale) / 2;
 var state = 'start'; // start | play | pause | over
 var pauseReason = '';
 var score = 0, level = 1, lives = 3, frame = 0, lastSpawn = 0, shake = 0;
-var timeLeft = cfg.LIMIT, elapsed = 0, bannerT = 0, bannerTxt = '', bannerColor = C.lightGold;
-var overTitle = '时间到！', newRecord = false;
+var elapsed = 0, restFrames = 0;
+var bannerT = 0, bannerTxt = '', bannerSub = '', bannerColor = C.lightGold;
+var overTitle = '福袋撞破啦', newRecord = false;
 var doubled = false, rankPrevState = 'start';
-var best = 0;
+var best = 0, bestLevel = 1;
 
 var sheep = {
   x: W / 2, y: H - cfg.SHIP_Y_OFFSET,
@@ -53,18 +54,26 @@ function px(v) { return Math.round(v); }
 function toDesignX(clientX) { return (clientX - offsetX) / scale; }
 function toDesignY(clientY) { return (clientY - offsetY) / scale; }
 
+function levelProgress() {
+  return Math.max(0, Math.min(cfg.levelNeed(level), score - cfg.levelStartScore(level)));
+}
+
 function uiOpts() {
   return {
     muted: audio.isMuted(),
     canReward: ads.canShowReward(),
     doubled: doubled,
     best: best,
+    bestLevel: bestLevel,
     pauseReason: pauseReason,
     overTitle: overTitle,
     finalScore: score,
     finalLvl: level,
     finalBest: best,
-    newRecord: newRecord
+    newRecord: newRecord,
+    levelProgress: levelProgress(),
+    levelNeed: cfg.levelNeed(level),
+    levelTitle: cfg.levelName(level)
   };
 }
 
@@ -75,14 +84,20 @@ function loadBest() {
   return isNaN(n) || n < 0 ? 0 : n;
 }
 
-function speedScale() {
-  return Math.min(cfg.SPEED_MAX, 1 + elapsed * cfg.SPEED_STEP);
+function loadBestLevel() {
+  var n = +(platform.getStorage(cfg.STORAGE.bestLevel) || 1);
+  return isNaN(n) || n < 1 ? 1 : Math.floor(n);
 }
 
-function banner(txt, color) {
+function speedScale() {
+  return cfg.speedScale(level, levelProgress() / Math.max(1, cfg.levelNeed(level)));
+}
+
+function banner(txt, color, sub) {
   bannerTxt = txt;
+  bannerSub = sub || '';
   bannerColor = color || C.lightGold;
-  bannerT = 70;
+  bannerT = 90;
 }
 
 function burst(x, y, color, n, spread) {
@@ -123,11 +138,14 @@ function mkBullet(x, y, vx) {
 
 function spawn() {
   var size = 22 + Math.random() * 16;
+  var bigChance = Math.min(0.6, 0.25 + (level - 1) * 0.04);
+  var isBig = size > 32 || Math.random() < bigChance;
+  var driftRange = 1.1 + Math.min(1.8, (level - 1) * 0.14);
   bags.push({
     x: size + Math.random() * (W - size * 2), y: -size, r: size / 2,
-    sp: (1.15 + Math.random() * 0.9 + level * 0.12) * speedScale(),
-    drift: (Math.random() - 0.5) * 1.3,
-    hp: size > 32 ? 2 : 1, maxhp: size > 32 ? 2 : 1,
+    sp: (1.15 + Math.random() * 0.9 + level * 0.1) * speedScale(),
+    drift: (Math.random() - 0.5) * driftRange,
+    hp: isBig ? 2 : 1, maxhp: isBig ? 2 : 1,
     t: Math.random() * 100 | 0
   });
 }
@@ -163,13 +181,32 @@ function grantPower(t) {
   platform.vibrateLight();
 }
 
+function onLevelClear(cleared) {
+  bags = [];
+  ebullets = [];
+  boss = null;
+  bossPending = (level % cfg.BOSS_EVERY === 0);
+  restFrames = cfg.CLEAR_REST;
+  sheep.inv = Math.max(sheep.inv, cfg.CLEAR_REST + 40);
+  lives = Math.min(3, lives + 1);
+  audio.sfx.level();
+  platform.vibrateLight();
+  var sub = bossPending
+    ? '第 ' + level + ' 关 · 福袋王来袭！'
+    : '下一关：' + cfg.levelName(level) + ' · 回复 1 颗心';
+  banner('第 ' + cleared + ' 关通过', C.green, sub);
+  if (level > bestLevel) {
+    bestLevel = level;
+    platform.setStorage(cfg.STORAGE.bestLevel, bestLevel);
+  }
+  platform.reportAnalytics('level_clear', { level: cleared, score: score });
+}
+
 function checkLevel() {
-  var want = 1 + Math.floor(score / 15);
-  if (want > level) {
-    level = want;
-    audio.sfx.level();
-    banner('第 ' + level + ' 波', C.gold);
-    if (level % 5 === 0 && !boss) bossPending = true;
+  while (score >= cfg.levelGoal(level)) {
+    var cleared = level;
+    level++;
+    onLevelClear(cleared);
   }
 }
 
@@ -201,8 +238,8 @@ function hurt() {
 
 function reset() {
   score = 0; level = 1; lives = 3; frame = 0; lastSpawn = 0; shake = 0;
-  timeLeft = cfg.LIMIT; elapsed = 0; bannerT = 0; bannerTxt = '';
-  overTitle = '时间到！'; newRecord = false; doubled = false;
+  elapsed = 0; restFrames = 0; bannerT = 0; bannerTxt = ''; bannerSub = '';
+  overTitle = '福袋撞破啦'; newRecord = false; doubled = false;
   bullets = []; ebullets = []; bags = []; particles = []; pops = []; powerups = [];
   boss = null; bossPending = false;
   activeTouchId = null; dragX = null; autoFire = false; pauseReason = '';
@@ -237,7 +274,7 @@ function gameOver(reason) {
     platform.setStorage(cfg.STORAGE.best, best);
     app.globalData.best = best;
   }
-  overTitle = reason === 'time' ? '时间到！' : '福袋撞破啦';
+  overTitle = '福袋撞破啦';
   platform.vibrateLight();
   rank.uploadScore(score);
   platform.reportAnalytics('game_over', { score: score, level: level, reason: reason });
@@ -400,14 +437,13 @@ function update(dt) {
   frame++;
   var boost = state === 'play' ? 1 : 0.4;
   bg.update(boost);
-  if (bannerT > 0 && --bannerT === 0) bannerTxt = '';
+  if (bannerT > 0 && --bannerT === 0) { bannerTxt = ''; bannerSub = ''; }
   if (shake > 0) shake *= 0.9;
   if (shake < 0.5) shake = 0;
   if (state !== 'play') return;
 
   elapsed += dt;
-  timeLeft = Math.max(0, timeLeft - dt);
-  if (timeLeft <= 0) { gameOver('time'); return; }
+  if (restFrames > 0) restFrames--;
 
   if (dragX !== null) sheep.x += (dragX - sheep.x) * 0.35;
   sheep.x = Math.max(sheep.w / 2, Math.min(W - sheep.w / 2, sheep.x));
@@ -434,11 +470,13 @@ function update(dt) {
     return eb.y < H + 20 && eb.y > -20 && eb.x > -20 && eb.x < W + 20;
   });
 
-  if (!boss && !bossPending) {
-    var every = Math.max(cfg.SPAWN_MIN, Math.round(cfg.SPAWN_BASE - elapsed * cfg.SPAWN_STEP));
-    if (frame - lastSpawn > every) { spawn(); lastSpawn = frame; }
+  if (restFrames === 0) {
+    if (!boss && !bossPending) {
+      var every = cfg.spawnEvery(level, levelProgress() / Math.max(1, cfg.levelNeed(level)));
+      if (frame - lastSpawn > every) { spawn(); lastSpawn = frame; }
+    }
+    if (bossPending && bags.length === 0) spawnBoss();
   }
-  if (bossPending && bags.length === 0) spawnBoss();
 
   for (var i = 0; i < bags.length; i++) {
     var e = bags[i];
@@ -476,11 +514,13 @@ function update(dt) {
             burst(boss.x + (Math.random() - 0.5) * boss.r,
               boss.y + (Math.random() - 0.5) * boss.r, C.gold, 1, 6);
           }
-          addScore(10, boss.x, boss.y);
+          var bx = boss.x, by = boss.y;
+          var beforeLevel = level;
+          boss = null;
+          addScore(10, bx, by);
           audio.sfx.boom();
           shake = 22;
-          boss = null;
-          banner('迎福成功', C.green);
+          if (level === beforeLevel) banner('迎福成功', C.green);
           break;
         }
       }
@@ -597,12 +637,13 @@ function draw() {
   }
   ctx.restore();
 
-  if (bannerT > 0 && state === 'play') ui.drawBanner(ctx, bannerTxt, bannerColor);
+  if (bannerT > 0 && state === 'play') ui.drawBanner(ctx, bannerTxt, bannerColor, bannerSub);
 
   if (state === 'play' || state === 'pause') {
     ui.drawHUD(ctx, {
-      score: score, level: level, lives: lives, best: best,
-      timeLeft: timeLeft, state: state
+      score: score, level: level, lives: lives, best: best, bestLevel: bestLevel,
+      levelProgress: levelProgress(), levelNeed: cfg.levelNeed(level),
+      levelTitle: cfg.levelName(level), state: state
     });
     var ctrlBtns = ui.getButtons('play', uiOpts());
     for (var cbi = 0; cbi < ctrlBtns.length; cbi++) ui.drawButton(ctx, ctrlBtns[cbi]);
@@ -644,6 +685,7 @@ function start() {
   app.globalData.launchOptions = platform.getLaunchOptions();
   app.globalData.platform = platform.name();
   best = loadBest();
+  bestLevel = loadBestLevel();
   app.globalData.best = best;
   audio.init();
   bg.init();
@@ -679,7 +721,9 @@ module.exports = {
   getDebugState: function () {
     return {
       state: state, score: score, level: level, lives: lives,
-      timeLeft: timeLeft, best: best, pausedByHide: pauseReason,
+      best: best, bestLevel: bestLevel, pausedByHide: pauseReason,
+      levelProgress: levelProgress(), levelNeed: cfg.levelNeed(level),
+      restFrames: restFrames,
       doubled: doubled, platform: platform.name(),
       rankAvailable: rank.isAvailable(),
       canReward: ads.canShowReward(),

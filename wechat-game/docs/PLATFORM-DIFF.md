@@ -28,7 +28,7 @@
 
 | 事件 | 微信 | 抖音 | 差异与本项目处理 |
 | --- | --- | --- | --- |
-| 回前台 / 切后台 | `wx.onShow` / `wx.onHide` | `tt.onShow` / `tt.onHide` | `app.js` 统一分发；`onHide` 停止帧循环 + 倒计时冻结 + 音频 `suspend`，`onShow` 恢复循环与音频并保留暂停页由玩家点「继续游戏」 |
+| 回前台 / 切后台 | `wx.onShow` / `wx.onHide` | `tt.onShow` / `tt.onHide` | `app.js` 统一分发；`onHide` 停止帧循环 + 关卡进度冻结 + 音频 `suspend`，`onShow` 恢复循环与音频并保留暂停页由玩家点「继续游戏」 |
 | 音频中断 | `wx.onAudioInterruptionBegin/End` | 对应系统中断能力支持度不同 | 有则注册，无则降级；中断时同样进入暂停 |
 | **广告与生命周期冲突** | 广告一般不触发 `onShow/onHide` | **抖音 iOS 端激励视频播放/关闭会触发 `onShow`/`onHide`，安卓不会** | `main.js` 在 `ads.isShowing()` 为真时忽略后台/前台事件，改由广告 `onPause/onResume` 回调接管，避免误暂停或提前恢复 |
 | 错误监听 | `wx.onError`、`wx.onUnhandledRejection` | 同左 | 统一在 `platform.registerAppLifecycle()` 注册 |

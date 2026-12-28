@@ -8,8 +8,8 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>瑞羊迎福 · 2027 丁未羊年 30 秒</title>
-<meta name="description" content="国潮风格 Canvas 小游戏：2027 羊年操控瑞羊发射金针击破福袋，30 秒限时挑战。" />
+<title>瑞羊迎福 · 2027 丁未羊年无尽闯关</title>
+<meta name="description" content="国潮风格 Canvas 小游戏：2027 羊年操控瑞羊发射金针击破福袋，不限时逐级闯关。" />
 <style>
   :root{
     --bg:#0b0a1f; --bg2:#1c1233;
@@ -100,22 +100,23 @@
   .lives{color:#ff6b7a;font-size:15px;letter-spacing:2px}
   .lvlpill{font-size:10px;color:var(--jade);margin-top:3px}
 
-  #timer{
-    position:absolute;top:56px;left:50%;transform:translateX(-50%);z-index:6;pointer-events:none;
-    padding:5px 16px;border:1.5px solid var(--gold);border-radius:20px;
-    background:rgba(42,21,32,.82);box-shadow:0 3px 12px rgba(0,0,0,.4);
-    font-size:12px;letter-spacing:2px;color:var(--lightgold);white-space:nowrap;
+  #levelPill{
+    position:absolute;top:54px;left:50%;transform:translateX(-50%);z-index:6;pointer-events:none;
+    width:210px;padding:6px 12px;border:1.5px solid var(--gold);border-radius:12px;
+    background:rgba(42,21,32,.86);box-shadow:0 3px 12px rgba(0,0,0,.4);
+    text-align:center;white-space:nowrap;
   }
-  #timerVal{font-family:var(--num);font-size:19px;font-weight:bold;margin-left:4px}
-  #timer.urgent{border-color:#ff6b7a;background:rgba(130,18,28,.88);animation:pulse .5s ease-in-out infinite alternate}
-  #timer.urgent #timerVal{color:#fff}
-  @keyframes pulse{from{transform:translateX(-50%) scale(1)}to{transform:translateX(-50%) scale(1.08)}}
+  #levelTitle{font-size:11px;letter-spacing:1px;color:var(--lightgold);font-weight:bold}
+  #levelTrack{height:5px;margin-top:5px;border-radius:3px;background:rgba(255,248,236,.18);overflow:hidden}
+  #levelFill{height:100%;width:0;background:linear-gradient(90deg,var(--gold),var(--lightgold));border-radius:3px;transition:width .12s}
+  #levelNum{position:absolute;right:10px;top:7px;font-family:var(--num);font-size:9px;color:var(--lightgold)}
 
   #ctrls{position:absolute;top:100px;right:12px;display:flex;flex-direction:column;gap:8px;z-index:9}
   .icon{width:32px;height:32px;border:2px solid var(--gold);border-radius:4px;background:rgba(42,21,32,.9);color:var(--lightgold);font-size:13px;display:flex;align-items:center;justify-content:center;cursor:pointer}
   .icon:active{transform:scale(.92)}
 
-  .banner{position:absolute;top:42%;left:0;right:0;text-align:center;z-index:6;pointer-events:none;font-size:24px;font-weight:bold;letter-spacing:3px;color:var(--lightgold);text-shadow:2px 2px 0 var(--deepred);opacity:0;transition:opacity .15s}
+  .banner{position:absolute;top:39%;left:0;right:0;text-align:center;z-index:6;pointer-events:none;font-size:24px;font-weight:bold;letter-spacing:3px;color:var(--lightgold);text-shadow:2px 2px 0 var(--deepred);opacity:0;transition:opacity .15s}
+  .banner-sub{display:block;margin-top:8px;font-size:12px;font-weight:normal;letter-spacing:1px;color:var(--cream);text-shadow:1px 1px 0 var(--deepred)}
 
   .stat{font-size:11px;color:var(--muted);letter-spacing:2px}
   .num{font-family:var(--num);font-size:22px;color:var(--cream);margin-top:4px}
@@ -130,11 +131,15 @@
   <div class="vig"></div>
 
   <div id="hud" class="hidden">
-    <div><div class="label">分数</div><div class="val" id="scoreVal">0</div><div class="lvlpill" id="lvlVal">第 1 波</div></div>
+    <div><div class="label">分数</div><div class="val" id="scoreVal">0</div><div class="lvlpill">不限时 · 闯关</div></div>
     <div style="text-align:center"><div class="label">瑞羊</div><div class="val lives" id="livesVal">♥♥♥</div></div>
-    <div style="text-align:right"><div class="label">最高</div><div class="val" id="bestVal">0</div></div>
+    <div style="text-align:right"><div class="label">最高</div><div class="val" id="bestVal">0</div><div class="lvlpill" id="bestLvlVal">最高第 1 关</div></div>
   </div>
-  <div id="timer" class="hidden">剩余时间<span id="timerVal">30.0</span>s</div>
+  <div id="levelPill" class="hidden">
+    <div id="levelTitle">第 1 关 · 初春纳福</div>
+    <div id="levelNum">0/15</div>
+    <div id="levelTrack"><div id="levelFill"></div></div>
+  </div>
 
   <div id="ctrls" class="hidden">
     <div class="icon" id="pauseBtn" title="暂停 (P)">II</div>
@@ -144,15 +149,15 @@
 
   <div class="overlay" id="startScreen">
     <div class="panel">
-      <div class="tag">✦ 2027 丁未羊年 · 国潮限时挑战 ✦</div>
+      <div class="tag">✦ 2027 丁未羊年 · 国潮无尽闯关 ✦</div>
       <h1>瑞羊<br>迎福</h1>
-      <div class="sub">吉羊踏云，福袋天降 —— 30 秒接福纳祥</div>
+      <div class="sub">吉羊踏云，福袋天降 —— 不限时闯关接福</div>
       <div class="howto">
         <div><b>■ 移动：</b>← → 方向键 / 触屏拖动瑞羊</div>
         <div><b>■ 发射：</b>空格键 / 点击屏幕射出金针</div>
-        <div><b>■ 目标：</b>击破下落的<b>红色福袋</b>得分，福袋会越落越快</div>
+        <div><b>■ 过关：</b>击破<b>红色福袋</b>攒够目标分数，难度逐级提升</div>
         <div><b>■ 道具：</b>接住金符获得 <b>连</b> 连发 / <b>三</b> 三向 / <b>盾</b> 护盾</div>
-        <div><b>■ 规则：</b>30 秒倒计时结束或瑞羊失去 3 颗心即结束</div>
+        <div><b>■ 规则：</b>每 5 关福袋王来袭，过关回 1 颗心；3 颗心用尽结束</div>
       </div>
       <div class="pwr-legend">
         <span><i class="chip">连</i>连发</span>
@@ -160,7 +165,7 @@
         <span><i class="chip">盾</i>护盾</span>
       </div>
       <button id="startBtn">开始寻福</button>
-      <div class="hi">历史最高分：<span id="startBest">0</span></div>
+      <div class="hi">历史最高分：<span id="startBest">0</span> · 最高第 <span id="startBestLvl">1</span> 关</div>
       <div class="keys"><kbd>P</kbd> 暂停 &nbsp; <kbd>M</kbd> 静音</div>
     </div>
   </div>
@@ -180,13 +185,15 @@
 
   <div class="overlay hidden" id="overScreen">
     <div class="panel">
-      <div class="big" id="overTitle">时间到！</div>
+      <div class="big" id="overTitle">福袋撞破啦</div>
       <div class="stat">最终分数</div>
       <div class="num score-big" id="finalScore">0</div>
       <div class="row">
-        <div class="stat">波次<div class="num" id="finalLvl">1</div></div>
+        <div class="stat">到达关卡<div class="num" id="finalLvl">1</div></div>
+        <div class="stat">通过关卡<div class="num" id="finalPassed">0</div></div>
         <div class="stat">最高分<div class="num" id="finalBest" style="color:var(--lightgold)">0</div></div>
       </div>
+      <div class="sub" id="finalBestLvl" style="margin-top:8px">最高第 1 关</div>
       <div class="sub blink" id="newRecord" style="color:var(--lightgold);margin-top:10px;display:none">★ 刷新最高纪录 ★</div>
       <div class="menu">
         <button id="againBtn">重新开始</button>
@@ -200,7 +207,16 @@
 (function(){
   const cv = document.getElementById('game'), ctx = cv.getContext('2d');
   const W = 480, H = 640; cv.width = W; cv.height = H;
-  const LIMIT = 30;
+  // 关卡目标分：第 1 关 15 分，此后每关递增 8 分（15 / 23 / 31 / 39 / ...）
+  const LEVEL_FIRST = 15, LEVEL_STEP = 8, BOSS_EVERY = 5, CLEAR_REST = 80;
+  const LEVEL_NAMES = ['初春纳福','瑞气盈门','祥云起舞','金福满堂','福袋王驾到','瑞雪呈祥','万福齐聚'];
+  function levelStartScore(lv){ const n=Math.max(1,lv)-1; return LEVEL_FIRST*n + LEVEL_STEP*n*(n-1)/2; }
+  function levelNeed(lv){ return LEVEL_FIRST + (Math.max(1,lv)-1)*LEVEL_STEP; }
+  function levelGoal(lv){ return levelStartScore(lv) + levelNeed(lv); }
+  function levelName(lv){ return LEVEL_NAMES[(Math.max(1,lv)-1)%LEVEL_NAMES.length]; }
+  function levelProgress(){ return Math.max(0, Math.min(levelNeed(level), score-levelStartScore(level))); }
+  function speedScale(){ return Math.min(3.4, 1 + (level-1)*0.14 + (levelProgress()/levelNeed(level))*0.32); }
+  function spawnEvery(){ return Math.max(11, Math.round(52 - (level-1)*3.2 - (levelProgress()/levelNeed(level))*8)); }
 
   const isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
 
@@ -229,8 +245,9 @@
 
   let state='start';
   let score=0, level=1, lives=3, frame=0, lastSpawn=0, shake=0;
-  let timeLeft=LIMIT, elapsed=0, bannerT=0;
+  let elapsed=0, bannerT=0, restFrames=0;
   let best = +(load('ruiYangYingFuBest')||load('ruiTuYingFuBest')||0);
+  let bestLevel = +(load('ruiYangYingFuBestLevel')||1);
   const sheep = { x:W/2, y:H-95, w:44, h:50, speed:6.2, cool:0, rapid:0, triple:0, shield:0, inv:0, trail:[] };
   let bullets=[], ebullets=[], bags=[], particles=[], pops=[], powerups=[], boss=null, bossPending=false;
 
@@ -478,13 +495,15 @@
     sfx.shoot();
   }
   const b=(x,y,vx)=>({x,y,vx,r:4,sp:11});
-  function speedScale(){ return Math.min(2.7, 1 + elapsed*0.055); }
   function spawn(){
     const size=22+Math.random()*16;
+    const bigChance=Math.min(0.6, 0.25+(level-1)*0.04);
+    const isBig=size>32 || Math.random()<bigChance;
+    const driftRange=1.1+Math.min(1.8,(level-1)*0.14);
     bags.push({x:size+Math.random()*(W-size*2),y:-size,r:size/2,
-      sp:(1.15+Math.random()*.9+level*.12)*speedScale(),
-      drift:(Math.random()-.5)*1.3,
-      hp:size>32?2:1,maxhp:size>32?2:1,t:Math.random()*100|0});
+      sp:(1.15+Math.random()*.9+level*.1)*speedScale(),
+      drift:(Math.random()-.5)*driftRange,
+      hp:isBig?2:1,maxhp:isBig?2:1,t:Math.random()*100|0});
   }
   function spawnBoss(){
     boss={x:W/2,y:-90,r:58,hp:24+level*6,maxhp:24+level*6,sp:1.4,dir:1,t:0,cool:60,entering:true};
@@ -498,39 +517,71 @@
   function grantPower(t){ if(t==='rapid') sheep.rapid=480; if(t==='triple') sheep.triple=480; if(t==='shield') sheep.shield=Math.min(sheep.shield+1,3); pop(sheep.x,sheep.y-32,(t==='rapid'?'连发':t==='triple'?'三向':'护盾'),pcolor(t)); sfx.power(); }
   const pcolor=t=> t==='rapid'?'#ffe08a': t==='triple'?'#5cff9b':'#3ce6ff';
   function addScore(n,x,y){ score+=n; if(x!=null) pop(x,y,'+'+n,'#ffe08a'); checkLevel(); updateHUD(); }
-  function checkLevel(){ const want=1+Math.floor(score/15); if(want>level){ level=want; sfx.level(); banner('第 '+level+' 波','#f5c542'); if(level%5===0 && !boss) bossPending=true; } }
-  function banner(txt,color){ const el=document.getElementById('banner'); el.textContent=txt; el.style.color=color; el.style.opacity=1; bannerT=70; }
+  function onLevelClear(cleared){
+    bags=[]; ebullets=[]; boss=null;
+    bossPending = (level%BOSS_EVERY===0);
+    restFrames = CLEAR_REST;
+    sheep.inv = Math.max(sheep.inv, CLEAR_REST+40);
+    lives = Math.min(3, lives+1);
+    sfx.level();
+    const sub = bossPending ? ('第 '+level+' 关 · 福袋王来袭！') : ('下一关：'+levelName(level)+' · 回复 1 颗心');
+    banner('第 '+cleared+' 关通过','#5cff9b',sub);
+    if(level>bestLevel){ bestLevel=level; save('ruiYangYingFuBestLevel',bestLevel); }
+    updateHUD();
+  }
+  function checkLevel(){
+    while(score>=levelGoal(level)){
+      const cleared=level; level++; onLevelClear(cleared);
+    }
+  }
+  function banner(txt,color,sub){
+    const el=document.getElementById('banner');
+    el.innerHTML = txt + (sub ? '<span class="banner-sub">'+sub+'</span>' : '');
+    el.style.color=color; el.style.opacity=1; bannerT=90;
+  }
 
   function reset(){
     score=0; level=1; lives=3; frame=0; lastSpawn=0; shake=0;
-    timeLeft=LIMIT; elapsed=0; bannerT=0;
+    elapsed=0; bannerT=0; restFrames=0;
+    document.getElementById('banner').style.opacity=0;
     bullets=[]; ebullets=[]; bags=[]; particles=[]; pops=[]; powerups=[]; boss=null; bossPending=false; shooting=null;
     Object.assign(sheep,{x:W/2,cool:0,rapid:0,triple:0,shield:0,inv:90,trail:[]});
-    updateHUD(); updateTimerUI();
+    updateHUD(); updateLevelUI();
   }
-  function start(){ ac(); reset(); state='play'; hide('startScreen'); hide('overScreen'); hide('pauseScreen'); show('hud'); show('timer'); show('ctrls'); }
-  function exitToMenu(){ state='start'; hide('hud'); hide('timer'); hide('ctrls'); hide('pauseScreen'); hide('overScreen'); document.getElementById('startBest').textContent=best; show('startScreen'); }
-  function gameOver(reason){
+  function start(){ ac(); reset(); state='play'; hide('startScreen'); hide('overScreen'); hide('pauseScreen'); show('hud'); show('levelPill'); show('ctrls'); }
+  function exitToMenu(){ state='start'; hide('hud'); hide('levelPill'); hide('ctrls'); hide('pauseScreen'); hide('overScreen'); document.getElementById('startBest').textContent=best; document.getElementById('startBestLvl').textContent=bestLevel; show('startScreen'); }
+  function gameOver(){
     state='over'; sfx.end();
     const rec=score>best; if(rec){ best=score; save('ruiYangYingFuBest',best); }
-    document.getElementById('overTitle').textContent = reason==='time' ? '时间到！' : '福袋撞破啦';
+    document.getElementById('overTitle').textContent='福袋撞破啦';
     document.getElementById('finalScore').textContent=score;
     document.getElementById('finalLvl').textContent=level;
+    document.getElementById('finalPassed').textContent=Math.max(0,level-1);
     document.getElementById('finalBest').textContent=best;
+    document.getElementById('finalBestLvl').textContent='最高第 '+bestLevel+' 关';
     document.getElementById('newRecord').style.display=rec?'block':'none';
-    show('overScreen'); hide('hud'); hide('timer'); hide('ctrls');
+    show('overScreen'); hide('hud'); hide('levelPill'); hide('ctrls');
   }
   function togglePause(){ if(state==='play'){ state='pause'; show('pauseScreen'); } else if(state==='pause'){ state='play'; hide('pauseScreen'); } }
   function toggleMute(){ muted=!muted; document.getElementById('muteBtn').textContent=muted?'x':'♪'; }
   function show(id){ document.getElementById(id).classList.remove('hidden'); }
   function hide(id){ document.getElementById(id).classList.add('hidden'); }
-  function updateHUD(){ document.getElementById('scoreVal').textContent=score; document.getElementById('bestVal').textContent=best; document.getElementById('lvlVal').textContent='第 '+level+' 波'; document.getElementById('livesVal').textContent='♥'.repeat(Math.max(0,lives))||'-'; }
-  function updateTimerUI(){
-    document.getElementById('timerVal').textContent=timeLeft.toFixed(1);
-    document.getElementById('timer').classList.toggle('urgent', timeLeft<=10 && state==='play');
+  function updateHUD(){
+    document.getElementById('scoreVal').textContent=score;
+    document.getElementById('bestVal').textContent=best;
+    document.getElementById('bestLvlVal').textContent='最高第 '+bestLevel+' 关';
+    document.getElementById('livesVal').textContent='♥'.repeat(Math.max(0,lives))||'-';
+    updateLevelUI();
+  }
+  function updateLevelUI(){
+    const need=levelNeed(level), p=levelProgress();
+    document.getElementById('levelTitle').textContent='第 '+level+' 关 · '+levelName(level);
+    document.getElementById('levelNum').textContent=p+'/'+need;
+    document.getElementById('levelFill').style.width=Math.round(100*p/need)+'%';
   }
 
   document.getElementById('startBest').textContent=best;
+  document.getElementById('startBestLvl').textContent=bestLevel;
   document.getElementById('startBtn').onclick=start;
   document.getElementById('againBtn').onclick=start;
   document.getElementById('overExitBtn').onclick=exitToMenu;
@@ -544,21 +595,19 @@
     if(sheep.inv>0) return;
     if(sheep.shield>0){ sheep.shield--; sheep.inv=40; burst(sheep.x,sheep.y,'#f5c542',18,4); sfx.hit(); shake=10; return; }
     lives--; sheep.inv=80; shake=16; sfx.hurt(); burst(sheep.x,sheep.y,'#e03a3a',26,5); updateHUD();
-    if(lives<=0) gameOver('lives');
+    if(lives<=0) gameOver();
   }
 
   function update(dt){
     frame++;
     const boost = state==='play'?1:0.4;
     updateBg(boost);
-    if(bannerT>0){ if(--bannerT===0) document.getElementById('banner').style.opacity=0; }
+    if(bannerT>0){ if(--bannerT===0){ document.getElementById('banner').style.opacity=0; document.getElementById('banner').innerHTML=''; } }
     if(shake>0) shake*=0.9; if(shake<0.5) shake=0;
     if(state!=='play') return;
 
     elapsed += dt;
-    timeLeft = Math.max(0, timeLeft - dt);
-    updateTimerUI();
-    if(timeLeft<=0){ gameOver('time'); return; }
+    if(restFrames>0) restFrames--;
 
     if(dragX!==null) sheep.x += (dragX-sheep.x)*0.35;
     if(keys['ArrowLeft']) sheep.x-=sheep.speed;
@@ -568,14 +617,16 @@
     sheep.trail.push({x:sheep.x,y:sheep.y+22,life:1}); if(sheep.trail.length>10) sheep.trail.shift(); for(const t of sheep.trail) t.life-=0.1;
     for(const bl of bullets){ bl.y-=bl.sp; bl.x+=bl.vx; } bullets=bullets.filter(bl=>bl.y>-20);
     for(const eb of ebullets){ eb.x+=eb.vx; eb.y+=eb.vy; } ebullets=ebullets.filter(eb=>eb.y<H+20 && eb.y>-20 && eb.x>-20 && eb.x<W+20);
-    if(!boss && !bossPending){
-      const every=Math.max(14, Math.round(54 - elapsed*1.2));
-      if(frame-lastSpawn>every){ spawn(); lastSpawn=frame; }
+    if(restFrames===0){
+      if(!boss && !bossPending){
+        const every=spawnEvery();
+        if(frame-lastSpawn>every){ spawn(); lastSpawn=frame; }
+      }
+      if(bossPending && bags.length===0) spawnBoss();
     }
-    if(bossPending && bags.length===0) spawnBoss();
     for(const e of bags){ e.y+=e.sp; e.x+=e.drift; e.t++; if(e.x<e.r||e.x>W-e.r) e.drift*=-1; }
     for(const e of bags) for(const bl of bullets){ if(dist2(e,bl)<(e.r+bl.r)*(e.r+bl.r)){ bl.dead=true; e.hp--; burst(bl.x,bl.y,'#ffe08a',5,3); sfx.hit(); if(e.hp<=0){ e.dead=true; addScore(1,e.x,e.y); burst(e.x,e.y,'#e03a3a',16,4); dropPower(e.x,e.y); shake=5; } } }
-    if(boss && !boss.entering) for(const bl of bullets){ if(dist2(boss,bl)<(boss.r+bl.r)*(boss.r+bl.r)){ bl.dead=true; boss.hp--; burst(bl.x,bl.y,'#ffe08a',4,3); if(boss.hp<=0){ for(let i=0;i<60;i++) burst(boss.x+(Math.random()-0.5)*boss.r,boss.y+(Math.random()-0.5)*boss.r,'#f5c542',1,6); addScore(10,boss.x,boss.y); sfx.boom(); shake=22; boss=null; banner('迎福成功','#5cff9b'); break; } } }
+    if(boss && !boss.entering) for(const bl of bullets){ if(dist2(boss,bl)<(boss.r+bl.r)*(boss.r+bl.r)){ bl.dead=true; boss.hp--; burst(bl.x,bl.y,'#ffe08a',4,3); if(boss.hp<=0){ const bx=boss.x,by=boss.y,before=level; for(let i=0;i<60;i++) burst(bx+(Math.random()-0.5)*boss.r,by+(Math.random()-0.5)*boss.r,'#f5c542',1,6); boss=null; addScore(10,bx,by); sfx.boom(); shake=22; if(level===before) banner('迎福成功','#5cff9b'); break; } } }
     bullets=bullets.filter(bl=>!bl.dead);
     if(boss){ boss.t++; if(boss.entering){ boss.y+=2; if(boss.y>=110){ boss.y=110; boss.entering=false; } } else { boss.x+=boss.sp*boss.dir; if(boss.x<boss.r||boss.x>W-boss.r) boss.dir*=-1; if(--boss.cool<=0){ boss.cool=Math.max(28,70-level*2); const ang=Math.atan2(sheep.y-boss.y,sheep.x-boss.x); for(let k=-1;k<=1;k++){ const a=ang+k*.28; ebullets.push({x:boss.x,y:boss.y+boss.r,vx:Math.cos(a)*3.4,vy:Math.sin(a)*3.4,r:6}); } sfx.shoot(); } } if(circRect(boss,sheep)) hurt(); }
     for(const eb of ebullets){ if(dist2(eb,sheep)<(eb.r+14)*(eb.r+14)){ eb.dead=true; hurt(); } } ebullets=ebullets.filter(eb=>!eb.dead);
@@ -615,7 +666,7 @@
     lastTs = ts;
     update(dt); draw(); requestAnimationFrame(loop);
   }
-  updateHUD(); updateTimerUI(); requestAnimationFrame(loop);
+  updateHUD(); requestAnimationFrame(loop);
 })();
 </script>
 </body>

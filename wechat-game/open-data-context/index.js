@@ -80,7 +80,7 @@
   }
 
   function drawMessage(title, line1, line2) {
-    drawBase(title, '2027 丁未羊年 · 30 秒接福');
+    drawBase(title, '2027 丁未羊年 · 无尽闯关接福');
     text(line1, W / 2, 210, 13, C.cream);
     if (line2) text(line2, W / 2, 238, 11, C.muted);
   }
@@ -108,7 +108,7 @@
   function loadList(key) {
     var onSuccess = function (res) {
       var rows = parseRows(res && res.data, key);
-      drawBase('好友福榜', '2027 丁未羊年 · 30 秒接福');
+      drawBase('好友福榜', '2027 丁未羊年 · 无尽闯关接福');
       if (rows.length) drawRows(rows);
       else drawMessage('好友福榜', '暂无好友成绩', '点击「开始寻福」冲击榜单');
     };

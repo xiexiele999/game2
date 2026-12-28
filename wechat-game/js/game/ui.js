@@ -1,5 +1,5 @@
 /**
- * js/game/ui.js — Canvas 版 HUD / 倒计时 / 开始 / 暂停 / 结束 / 排行榜界面与按钮命中检测
+ * js/game/ui.js — Canvas 版 HUD / 关卡进度 / 开始 / 暂停 / 结束 / 排行榜界面与按钮命中检测
  * 微信小游戏无 DOM，所有界面均在 Canvas 内绘制。
  */
 var cfg = require('../core/config.js');
@@ -45,14 +45,14 @@ function getButtons(state, opts) {
   }
   if (state === 'over') {
     var buttons = [];
-    var y = 378;
+    var y = 382;
     if (opts.canReward && !opts.doubled) {
-      buttons.push({ id: 'reward', x: 110, y: 354, w: 260, h: 44, label: '看广告 · 分数翻倍', style: 'red' });
-      y = 408;
+      buttons.push({ id: 'reward', x: 110, y: 358, w: 260, h: 42, label: '看广告 · 分数翻倍', style: 'red' });
+      y = 410;
     }
-    buttons.push({ id: 'restart', x: 120, y: y, w: 240, h: 48, label: '重新开始', style: 'gold' });
-    buttons.push({ id: 'rank', x: 82, y: y + 58, w: 150, h: 40, label: '好友排行', style: 'ghost' });
-    buttons.push({ id: 'exit', x: 248, y: y + 58, w: 150, h: 40, label: '返回主界面', style: 'ghost' });
+    buttons.push({ id: 'restart', x: 120, y: y, w: 240, h: 46, label: '重新开始', style: 'gold' });
+    buttons.push({ id: 'rank', x: 82, y: y + 56, w: 150, h: 38, label: '好友排行', style: 'ghost' });
+    buttons.push({ id: 'exit', x: 248, y: y + 56, w: 150, h: 38, label: '返回主界面', style: 'ghost' });
     return buttons;
   }
   if (state === 'rank') {
@@ -112,25 +112,35 @@ function drawButton(ctx, b) {
 function drawHUD(ctx, data) {
   text(ctx, '分数', 14, 18, 10, C.gold, 'left');
   text(ctx, String(data.score), 14, 40, 18, C.lightGold, 'left', NUM_FONT, true);
-  text(ctx, '第 ' + data.level + ' 波', 14, 60, 10, C.jade, 'left');
+  text(ctx, '不限时 · 闯关', 14, 60, 10, C.jade, 'left');
 
   text(ctx, '瑞羊', W / 2, 18, 10, C.gold);
   text(ctx, data.lives > 0 ? new Array(data.lives + 1).join('♥') : '-', W / 2, 40, 16, '#ff6b7a');
 
   text(ctx, '最高', W - 14, 18, 10, C.gold, 'right');
   text(ctx, String(data.best), W - 14, 40, 18, C.gold, 'right', NUM_FONT, true);
+  text(ctx, '最高第 ' + data.bestLevel + ' 关', W - 14, 60, 10, C.jade, 'right');
 
-  var urgent = data.timeLeft <= 10 && data.state === 'play';
+  // 关卡与过关进度条（取代原倒计时）
+  var ratio = Math.max(0, Math.min(1, (data.levelProgress || 0) / Math.max(1, data.levelNeed || 1)));
   ctx.save();
-  ctx.fillStyle = urgent ? 'rgba(130,18,28,.88)' : 'rgba(42,21,32,.82)';
-  ctx.strokeStyle = urgent ? '#ff6b7a' : C.gold;
+  ctx.fillStyle = 'rgba(42,21,32,.86)';
+  ctx.strokeStyle = C.gold;
   ctx.lineWidth = 1.5;
-  roundRect(ctx, 154, 54, 172, 32, 16);
+  roundRect(ctx, 140, 52, 200, 36, 12);
   ctx.fill();
   ctx.stroke();
-  text(ctx, '剩余时间', 198, 70, 11, urgent ? '#fff' : C.lightGold);
-  text(ctx, data.timeLeft.toFixed(1) + 's', 278, 70, 18,
-    urgent ? '#fff' : C.lightGold, 'center', NUM_FONT, true);
+  text(ctx, '第 ' + data.level + ' 关 · ' + (data.levelTitle || ''), W / 2, 63, 11, C.lightGold, 'center', FONT, true);
+  ctx.fillStyle = 'rgba(255,248,236,.18)';
+  roundRect(ctx, 152, 76, 132, 5, 2.5);
+  ctx.fill();
+  if (ratio > 0) {
+    ctx.fillStyle = C.gold;
+    roundRect(ctx, 152, 76, Math.max(4, 132 * ratio), 5, 2.5);
+    ctx.fill();
+  }
+  text(ctx, (data.levelProgress || 0) + '/' + (data.levelNeed || 1), 332, 79, 9,
+    C.lightGold, 'right', NUM_FONT, true);
   ctx.restore();
 }
 
@@ -180,10 +190,10 @@ function drawOverlay(ctx, state, opts) {
 
   if (state === 'start') {
     drawPanel(ctx, 34, 58, 412, 524);
-    text(ctx, '✦ 2027 丁未羊年 · 国潮限时挑战 ✦', W / 2, 96, 11, C.gold);
+    text(ctx, '✦ 2027 丁未羊年 · 国潮无尽闯关 ✦', W / 2, 96, 11, C.gold);
     text(ctx, '瑞羊', W / 2 - 3, 146, 42, C.lightGold, 'center', FONT, true);
     text(ctx, '迎福', W / 2 - 3, 196, 42, C.lightGold, 'center', FONT, true);
-    text(ctx, '吉羊踏云，福袋天降 —— 30 秒接福纳祥', W / 2, 228, 12, C.muted);
+    text(ctx, '吉羊踏云，福袋天降 —— 不限时闯关接福', W / 2, 228, 12, C.muted);
 
     ctx.fillStyle = 'rgba(11,10,31,.68)';
     ctx.strokeStyle = 'rgba(245,197,66,.5)';
@@ -194,9 +204,9 @@ function drawOverlay(ctx, state, opts) {
     var lines = [
       ['■ 移动：', '左右滑动屏幕 / 拖动瑞羊'],
       ['■ 发射：', '轻点 / 按住屏幕发射金针'],
-      ['■ 目标：', '击破下落的红色福袋，越落越快'],
+      ['■ 过关：', '攒够目标分过关，难度逐级提升'],
       ['■ 道具：', '接住「连 / 三 / 盾」金符增益'],
-      ['■ 规则：', '30 秒倒计时或失去 3 颗心结束']
+      ['■ 规则：', '每 5 关福袋王来袭；3 颗心用尽结束']
     ];
     for (var i = 0; i < lines.length; i++) {
       var ly = 272 + i * 30;
@@ -204,10 +214,10 @@ function drawOverlay(ctx, state, opts) {
       text(ctx, lines[i][1], 138, ly, 12, C.cream, 'left');
     }
 
-    text(ctx, '连 连发    三 三向    盾 护盾', W / 2, 434, 11, C.muted);
+    text(ctx, '过关回 1 颗心 · 连 连发  三 三向  盾 护盾', W / 2, 434, 11, C.muted);
     drawButton(ctx, buttons[0]);
     drawButton(ctx, buttons[1]);
-    text(ctx, '历史最高分：' + opts.best, W / 2, 564, 12, C.lightGold);
+    text(ctx, '历史最高分：' + opts.best + ' · 最高第 ' + opts.bestLevel + ' 关', W / 2, 564, 12, C.lightGold);
   } else if (state === 'pause') {
     drawPanel(ctx, 54, 182, 372, 290);
     text(ctx, '暂停中', W / 2, 234, 30, C.lightGold, 'center', FONT, true);
@@ -215,25 +225,28 @@ function drawOverlay(ctx, state, opts) {
       W / 2, 274, 12, C.muted);
     for (var j = 0; j < buttons.length; j++) drawButton(ctx, buttons[j]);
   } else if (state === 'over') {
-    drawPanel(ctx, 44, 112, 392, 440);
-    text(ctx, opts.overTitle, W / 2, 160, 28, C.lightGold, 'center', FONT, true);
-    text(ctx, '最终分数', W / 2, 206, 12, C.muted);
-    text(ctx, String(opts.finalScore), W / 2, 254, 44, C.lightGold, 'center', NUM_FONT, true);
-    text(ctx, '波次  ' + opts.finalLvl + '       最高分  ' + opts.finalBest,
-      W / 2, 308, 14, C.cream);
+    drawPanel(ctx, 44, 100, 392, 456);
+    text(ctx, opts.overTitle, W / 2, 146, 28, C.lightGold, 'center', FONT, true);
+    text(ctx, '最终分数', W / 2, 188, 12, C.muted);
+    text(ctx, String(opts.finalScore), W / 2, 232, 44, C.lightGold, 'center', NUM_FONT, true);
+    text(ctx, '到达第 ' + opts.finalLvl + ' 关   ·   通过 ' + Math.max(0, opts.finalLvl - 1) + ' 关',
+      W / 2, 276, 13, C.cream);
+    text(ctx, '最高分 ' + opts.finalBest + '   ·   最高第 ' + opts.bestLevel + ' 关',
+      W / 2, 302, 12, C.muted);
     if (opts.newRecord) {
-      text(ctx, '★ 刷新最高纪录 ★', W / 2, 338, 12, C.lightGold, 'center', FONT, true);
+      text(ctx, '★ 刷新最高纪录 ★', W / 2, 328, 12, C.lightGold, 'center', FONT, true);
     }
     if (opts.doubled) {
-      text(ctx, '★ 已看广告，分数翻倍 ★', W / 2, 376, 12, C.green, 'center', FONT, true);
+      text(ctx, '★ 已看广告，分数翻倍 ★', W / 2, 348, 11, C.green, 'center', FONT, true);
     }
     for (var k = 0; k < buttons.length; k++) drawButton(ctx, buttons[k]);
   }
   ctx.restore();
 }
 
-function drawBanner(ctx, txt, color) {
-  text(ctx, txt, W / 2, H * 0.42, 24, color || C.lightGold, 'center', FONT, true);
+function drawBanner(ctx, txt, color, sub) {
+  text(ctx, txt, W / 2, H * 0.40, 24, color || C.lightGold, 'center', FONT, true);
+  if (sub) text(ctx, sub, W / 2, H * 0.40 + 30, 13, C.cream, 'center', FONT, true);
 }
 
 module.exports = {

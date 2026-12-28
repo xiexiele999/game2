@@ -1,20 +1,50 @@
 /**
- * js/core/config.js — 设计常量、数值与色彩 token（单一数据源）
+ * js/core/config.js — 设计常量、关卡数值与色彩 token（单一数据源）
  */
 var app = require('../../app.js');
 var cfg = app.config;
 
+// 关卡目标分：第 1 关 15 分，此后每关递增 8 分（15 / 23 / 31 / 39 / ...）
+var LEVEL_FIRST = 15;
+var LEVEL_STEP = 8;
+var BOSS_EVERY = 5;
+var LEVEL_NAMES = ['初春纳福', '瑞气盈门', '祥云起舞', '金福满堂', '福袋王驾到', '瑞雪呈祥', '万福齐聚'];
+
+function levelStartScore(lv) {
+  var n = Math.max(1, lv) - 1;
+  return LEVEL_FIRST * n + LEVEL_STEP * n * (n - 1) / 2;
+}
+function levelNeed(lv) {
+  return LEVEL_FIRST + (Math.max(1, lv) - 1) * LEVEL_STEP;
+}
+function levelGoal(lv) {
+  return levelStartScore(lv) + levelNeed(lv);
+}
+function levelName(lv) {
+  return LEVEL_NAMES[(Math.max(1, lv) - 1) % LEVEL_NAMES.length];
+}
+function speedScale(lv, progress) {
+  return Math.min(3.4, 1 + (lv - 1) * 0.14 + progress * 0.32);
+}
+function spawnEvery(lv, progress) {
+  return Math.max(11, Math.round(52 - (lv - 1) * 3.2 - progress * 8));
+}
+
 module.exports = {
   W: cfg.designWidth || 480,
   H: cfg.designHeight || 640,
-  LIMIT: cfg.limitSeconds || 30,
 
-  // 福袋速度与生成节奏
-  SPEED_STEP: 0.055,
-  SPEED_MAX: 2.7,
-  SPAWN_BASE: 54,
-  SPAWN_STEP: 1.2,
-  SPAWN_MIN: 14,
+  // 关卡节奏
+  LEVEL_FIRST: LEVEL_FIRST,
+  LEVEL_STEP: LEVEL_STEP,
+  BOSS_EVERY: BOSS_EVERY,
+  CLEAR_REST: 80,
+  levelStartScore: levelStartScore,
+  levelNeed: levelNeed,
+  levelGoal: levelGoal,
+  levelName: levelName,
+  speedScale: speedScale,
+  spawnEvery: spawnEvery,
 
   // 玩家
   SHIP_SPEED: 6.2,
