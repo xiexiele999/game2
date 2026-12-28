@@ -159,6 +159,8 @@ function spawnBoss() {
   bossPending = false;
   banner('福袋王来袭', C.gold);
   audio.sfx.boss();
+  audio.setBossMode(true);
+  audio.setBossIntensity(0);
   platform.vibrateLight();
 }
 
@@ -186,6 +188,7 @@ function onLevelClear(cleared) {
   bags = [];
   ebullets = [];
   boss = null;
+  audio.setBossMode(false);
   bossPending = (level % cfg.BOSS_EVERY === 0);
   restFrames = cfg.CLEAR_REST;
   sheep.inv = Math.max(sheep.inv, cfg.CLEAR_REST + 40);
@@ -262,6 +265,7 @@ function startGame() {
 function exitToMenu() {
   state = 'start';
   activeTouchId = null; dragX = null; autoFire = false; pauseReason = '';
+  audio.setBossMode(false);
   audio.resume();
   startLoop();
 }
@@ -269,6 +273,7 @@ function exitToMenu() {
 function gameOver(reason) {
   state = 'over';
   activeTouchId = null; dragX = null; autoFire = false;
+  audio.setBossMode(false);
   audio.sfx.end();
   newRecord = score > best;
   if (newRecord) {
@@ -520,6 +525,7 @@ function update(dt) {
           var bx = boss.x, by = boss.y;
           var beforeLevel = level;
           boss = null;
+          audio.setBossMode(false);
           addScore(10, bx, by);
           audio.sfx.boom();
           shake = 22;
@@ -533,6 +539,7 @@ function update(dt) {
 
   if (boss) {
     boss.t++;
+    audio.setBossIntensity(1 - boss.hp / boss.maxhp);
     if (boss.entering) {
       boss.y += 2;
       if (boss.y >= 110) { boss.y = 110; boss.entering = false; }
@@ -727,6 +734,8 @@ module.exports = {
       best: best, bestLevel: bestLevel, pausedByHide: pauseReason,
       levelProgress: levelProgress(), levelNeed: cfg.levelNeed(level),
       restFrames: restFrames,
+      boss: !!boss,
+      bossBgm: audio.isBossMode(),
       doubled: doubled, platform: platform.name(),
       rankAvailable: rank.isAvailable(),
       canReward: ads.canShowReward(),
