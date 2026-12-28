@@ -5,6 +5,7 @@
 var platform = require('../platform/platform.js');
 var app = require('../../app.js');
 var cfg = require('../core/config.js');
+var wp = require('../core/weapons.js');
 var bg = require('../render/background.js');
 var sprites = require('../render/sprites.js');
 var audio = require('./audio.js');
@@ -42,10 +43,13 @@ var best = 0, bestLevel = 1;
 var sheep = {
   x: W / 2, y: H - cfg.SHIP_Y_OFFSET,
   w: cfg.SHIP_W, h: cfg.SHIP_H, speed: cfg.SHIP_SPEED,
-  cool: 0, rapid: 0, triple: 0, shield: 0, inv: 0, trail: []
+  cool: 0, shield: 0, inv: 0, trail: [], weapons: {},
+  thunderT: 110, wingT: 0, phoenixT: 180
 };
 var bullets = [], ebullets = [], bags = [], particles = [], pops = [], powerups = [];
+var bolts = [], blasts = [], phoenixes = [];
 var boss = null, bossPending = false;
+var lastWeapon = null, uidSeq = 0;
 
 var activeTouchId = null, dragX = null, autoFire = false;
 var running = false, rafId = null, lastTs = 0;
@@ -56,6 +60,17 @@ function toDesignY(clientY) { return (clientY - offsetY) / scale; }
 
 function levelProgress() {
   return Math.max(0, Math.min(cfg.levelNeed(level), score - cfg.levelStartScore(level)));
+}
+
+function activeWeapons() {
+  var out = [];
+  for (var k in sheep.weapons) {
+    var st = sheep.weapons[k];
+    if (st && st.t > 0 && wp.WMAP[k]) {
+      out.push({ id: k, ch: wp.WMAP[k].ch, name: wp.WMAP[k].name, color: wp.WMAP[k].color, lv: st.lv });
+    }
+  }
+  return out;
 }
 
 function uiOpts() {
@@ -120,20 +135,70 @@ function circRect(c, r) {
   return Math.abs(c.x - r.x) < c.r + r.w / 2 && Math.abs(c.y - r.y) < c.r + r.h / 2;
 }
 
+function wlv(id) { return wp.wlv(sheep, id); }
+
+function mkBullet(x, y, vx, sp) {
+  var s = sp || cfg.BULLET_SPEED;
+  return { x: x, y: y, vx: vx, vy: -s, r: 4, dmg: 1, pierce: 0, hit: [], kind: 'gold' };
+}
+
+function enhance(bl, withHeavy) {
+  var pl = wlv('pierce'), hl = wlv('homing'), blv = wlv('boom'), hv = withHeavy ? wlv('heavy') : 0;
+  if (pl > 0) bl.pierce = pl;
+  if (hl > 0) bl.homing = 0.16 + hl * 0.2;
+  if (blv > 0) bl.boom = blv;
+  if (hv > 0) { bl.kind = 'hammer'; bl.dmg = 1 + hv; bl.r = 5 + hv; bl.vy = -9.5; }
+  return bl;
+}
+
 function shoot() {
   if (sheep.cool > 0 || state !== 'play') return;
-  sheep.cool = sheep.rapid > 0 ? 6 : 12;
+  var rl = wlv('rapid'), tl = wlv('triple'), hl = wlv('heavy');
+  var cool = rl > 0 ? [0, 6, 4, 3][rl] : 12;
+  sheep.cool = cool * (hl > 0 ? 1.15 : 1);
   var y = sheep.y - sheep.h / 2 + 6;
-  if (sheep.triple > 0) {
-    bullets.push(mkBullet(sheep.x, y, 0), mkBullet(sheep.x, y, -3.2), mkBullet(sheep.x, y, 3.2));
-  } else {
-    bullets.push(mkBullet(sheep.x, y, 0));
-  }
+  var angles = tl === 0 ? [0] : (tl === 1 ? [-3.2, 0, 3.2] :
+    (tl === 2 ? [-4.8, -2.4, 0, 2.4, 4.8] : [-6, -4, -2, 0, 2, 4, 6]));
+  for (var i = 0; i < angles.length; i++) bullets.push(enhance(mkBullet(sheep.x, y, angles[i], cfg.BULLET_SPEED), true));
   audio.sfx.shoot();
 }
 
-function mkBullet(x, y, vx) {
-  return { x: x, y: y, vx: vx, r: 4, sp: cfg.BULLET_SPEED };
+function explode(x, y, r, dmg) {
+  blasts.push({ x: x, y: y, r: r, life: 1 });
+  var p = { x: x, y: y };
+  for (var i = 0; i < bags.length; i++) {
+    var e = bags[i];
+    if (!e.dead && dist2(e, p) < (e.r + r) * (e.r + r)) damageTarget(e, dmg, x, y);
+  }
+  if (boss && !boss.entering && dist2(boss, p) < (boss.r + r) * (boss.r + r)) damageTarget(boss, dmg, x, y);
+}
+
+function damageTarget(t, dmg, hx, hy) {
+  if (t.dead) return;
+  t.hp -= dmg;
+  burst(hx, hy, C.lightGold, 5, 3);
+  audio.sfx.hit();
+  if (t.hp > 0) return;
+  t.dead = true;
+  if (t.isBoss) {
+    for (var i = 0; i < 60; i++) {
+      burst(t.x + (Math.random() - 0.5) * t.r, t.y + (Math.random() - 0.5) * t.r, C.gold, 1, 6);
+    }
+    var before = level;
+    boss = null;
+    audio.setBossMode(false);
+    addScore(10, t.x, t.y);
+    dropPower(t.x, t.y, 3);
+    audio.sfx.boom();
+    shake = 22;
+    platform.vibrateLight();
+    if (level === before) banner('迎福成功', C.green);
+  } else {
+    addScore(1, t.x, t.y);
+    burst(t.x, t.y, C.brightRed, 16, 4);
+    dropPower(t.x, t.y);
+    shake = 5;
+  }
 }
 
 function spawn() {
@@ -141,20 +206,23 @@ function spawn() {
   var bigChance = Math.min(0.6, 0.25 + (level - 1) * 0.04);
   var isBig = size > 32 || Math.random() < bigChance;
   var driftRange = 1.1 + Math.min(1.8, (level - 1) * 0.14);
+  var hp = isBig ? 2 + Math.floor((level - 1) / 3) : 1;
   bags.push({
     x: size + Math.random() * (W - size * 2), y: -size, r: size / 2,
     sp: (1.15 + Math.random() * 0.9 + level * 0.1) * speedScale(),
     drift: (Math.random() - 0.5) * driftRange,
-    hp: isBig ? 2 : 1, maxhp: isBig ? 2 : 1,
-    t: Math.random() * 100 | 0
+    hp: hp, maxhp: hp,
+    t: Math.random() * 100 | 0, uid: ++uidSeq
   });
 }
 
 function spawnBoss() {
+  var hp = 30 + level * 7 + Math.floor(level * level * 0.5);
   boss = {
     x: W / 2, y: -90, r: 58,
-    hp: 24 + level * 6, maxhp: 24 + level * 6,
-    sp: 1.4, dir: 1, t: 0, cool: 60, entering: true
+    hp: hp, maxhp: hp,
+    sp: 1.4, dir: 1, t: 0, cool: 60, entering: true,
+    isBoss: true, uid: ++uidSeq
   };
   bossPending = false;
   banner('福袋王来袭', C.gold);
@@ -164,22 +232,34 @@ function spawnBoss() {
   platform.vibrateLight();
 }
 
-function dropPower(x, y) {
-  if (Math.random() < 0.16) {
-    var types = ['rapid', 'triple', 'shield'];
-    powerups.push({
-      x: x, y: y, r: 11, sp: 1.6,
-      type: types[(Math.random() * 3) | 0], t: 0
-    });
+function dropPower(x, y, n) {
+  var rate = Math.min(0.3, 0.2 + (level - 1) * 0.01);
+  for (var i = 0; i < (n || 1); i++) {
+    if (i > 0 || Math.random() < rate) {
+      powerups.push({
+        x: x + (Math.random() - 0.5) * 20, y: y + (Math.random() - 0.5) * 12,
+        r: 12, sp: 1.55, type: wp.pick(level, lastWeapon), t: 0
+      });
+      lastWeapon = powerups[powerups.length - 1].type;
+    }
   }
 }
 
 function grantPower(t) {
-  if (t === 'rapid') sheep.rapid = cfg.POWER_DURATION;
-  if (t === 'triple') sheep.triple = cfg.POWER_DURATION;
-  if (t === 'shield') sheep.shield = Math.min(sheep.shield + 1, cfg.MAX_SHIELD);
-  pop(sheep.x, sheep.y - 32, t === 'rapid' ? '连发' : (t === 'triple' ? '三向' : '护盾'),
-    sprites.powerColor(t));
+  var w = wp.WMAP[t], cur = sheep.weapons[t], label;
+  if (t === 'shield') {
+    sheep.shield = Math.min(sheep.shield + 1, cfg.MAX_SHIELD);
+    sheep.inv = Math.max(sheep.inv, 24);
+    label = w.name + ' +1';
+  } else if (cur) {
+    cur.lv = Math.min(wp.MAX_LV, cur.lv + 1);
+    cur.t = wp.wdur(t);
+    label = w.name + ' · ' + cur.lv + '阶';
+  } else {
+    sheep.weapons[t] = { lv: 1, t: wp.wdur(t) };
+    label = w.name + ' · 1阶';
+  }
+  pop(sheep.x, sheep.y - 36, label, w.color);
   audio.sfx.power();
   platform.vibrateLight();
 }
@@ -195,9 +275,15 @@ function onLevelClear(cleared) {
   lives = Math.min(3, lives + 1);
   audio.sfx.level();
   platform.vibrateLight();
+  var newWs = wp.unlocksAt(level);
   var sub = bossPending
     ? '第 ' + level + ' 关 · 福袋王来袭！'
     : '下一关：' + cfg.levelName(level) + ' · 回复 1 颗心';
+  if (newWs.length) {
+    var names = [];
+    for (var ni = 0; ni < newWs.length; ni++) names.push(newWs[ni].ch + '·' + newWs[ni].name);
+    sub += ' ｜ ✦ 解锁新兵谱：' + names.join('、');
+  }
   banner('第 ' + cleared + ' 关通过', C.green, sub);
   if (level > bestLevel) {
     bestLevel = level;
@@ -245,12 +331,14 @@ function reset() {
   elapsed = 0; restFrames = 0; bannerT = 0; bannerTxt = ''; bannerSub = '';
   overTitle = '福袋撞破啦'; newRecord = false; doubled = false;
   bullets = []; ebullets = []; bags = []; particles = []; pops = []; powerups = [];
-  boss = null; bossPending = false;
+  bolts = []; blasts = []; phoenixes = [];
+  boss = null; bossPending = false; lastWeapon = null; uidSeq = 0;
   activeTouchId = null; dragX = null; autoFire = false; pauseReason = '';
   sheep.x = W / 2;
-  sheep.cool = 0; sheep.rapid = 0; sheep.triple = 0; sheep.shield = 0;
+  sheep.cool = 0; sheep.shield = 0;
   sheep.inv = 90;
-  sheep.trail = [];
+  sheep.trail = []; sheep.weapons = {};
+  sheep.thunderT = 110; sheep.wingT = 0; sheep.phoenixT = 180;
   audio.resetMusic();
   bg.init();
 }
@@ -456,27 +544,55 @@ function update(dt) {
   if (dragX !== null) sheep.x += (dragX - sheep.x) * 0.35;
   sheep.x = Math.max(sheep.w / 2, Math.min(W - sheep.w / 2, sheep.x));
   if (sheep.cool > 0) sheep.cool--;
-  if (sheep.rapid > 0) sheep.rapid--;
-  if (sheep.triple > 0) sheep.triple--;
   if (sheep.inv > 0) sheep.inv--;
+  for (var wk in sheep.weapons) {
+    sheep.weapons[wk].t--;
+    if (sheep.weapons[wk].t <= 0) delete sheep.weapons[wk];
+  }
   if (autoFire && sheep.cool <= 0) shoot();
 
+  var frostLv = wlv('frost');
+  var slow = frostLv > 0 ? [0, 0.62, 0.5, 0.38][frostLv] : 1;
   sheep.trail.push({ x: sheep.x, y: sheep.y + 22, life: 1 });
   if (sheep.trail.length > 10) sheep.trail.shift();
   for (var ti = 0; ti < sheep.trail.length; ti++) sheep.trail[ti].life -= 0.1;
 
-  for (var bi = 0; bi < bullets.length; bi++) {
-    bullets[bi].y -= bullets[bi].sp;
-    bullets[bi].x += bullets[bi].vx;
+  // 兵谱定时技：九霄落雷 / 祥云副炮 / 火凤九霄
+  var tl = wlv('thunder'), wl = wlv('wing'), phl = wlv('phoenix');
+  if (tl > 0 && --sheep.thunderT <= 0) {
+    sheep.thunderT = [0, 105, 78, 55][tl];
+    var target = null, maxY = -1e9;
+    for (var tsi = 0; tsi < bags.length; tsi++) {
+      if (!bags[tsi].dead && bags[tsi].y > maxY) { maxY = bags[tsi].y; target = bags[tsi]; }
+    }
+    if (!target && boss && !boss.entering) target = boss;
+    if (target) {
+      bolts.push({ x1: Math.max(20, Math.min(W - 20, target.x + (Math.random() - 0.5) * 30)), x2: target.x, y2: target.y, life: 1 });
+      damageTarget(target, 1 + tl, target.x, target.y);
+      shake = Math.max(shake, 4);
+    }
   }
-  bullets = bullets.filter(function (bl) { return bl.y > -20; });
-  for (var ebi = 0; ebi < ebullets.length; ebi++) {
-    ebullets[ebi].x += ebullets[ebi].vx;
-    ebullets[ebi].y += ebullets[ebi].vy;
+  if (wl > 0 && --sheep.wingT <= 0) {
+    sheep.wingT = [0, 36, 26, 18][wl];
+    for (var wd = -1; wd <= 1; wd += 2) bullets.push(enhance(mkBullet(sheep.x + wd * 34, sheep.y, wd * 0.5, 10), false));
   }
-  ebullets = ebullets.filter(function (eb) {
-    return eb.y < H + 20 && eb.y > -20 && eb.x > -20 && eb.x < W + 20;
-  });
+  if (phl > 0 && --sheep.phoenixT <= 0) {
+    sheep.phoenixT = [0, 170, 130, 95][phl];
+    var pdir = Math.random() < 0.5 ? 1 : -1;
+    phoenixes.push({ x: pdir > 0 ? -40 : W + 40, y: 110 + Math.random() * 80, dir: pdir, t: 0, n: phl + 2 });
+  }
+  for (var pi0 = 0; pi0 < phoenixes.length; pi0++) {
+    var ph = phoenixes[pi0];
+    ph.t++; ph.x += ph.dir * 7.5;
+    if (ph.t % 5 === 0) {
+      for (var fi = 0; fi < ph.n; fi++) {
+        var fbl = enhance(mkBullet(ph.x, ph.y + 8, (fi - (ph.n - 1) / 2) * 1.4, 9.5), false);
+        fbl.kind = 'feather'; fbl.dmg = 2; fbl.r = 5; fbl.pierce = Math.max(fbl.pierce, 1);
+        bullets.push(fbl);
+      }
+    }
+  }
+  phoenixes = phoenixes.filter(function (p) { return p.x > -90 && p.x < W + 90; });
 
   if (restFrames === 0) {
     if (!boss && !bossPending) {
@@ -486,52 +602,69 @@ function update(dt) {
     if (bossPending && bags.length === 0) spawnBoss();
   }
 
+  // 灵犀追踪与子弹位移
+  for (var bi = 0; bi < bullets.length; bi++) {
+    var bl0 = bullets[bi];
+    if (bl0.homing) {
+      var tx = null, td = 1e9;
+      for (var hi = 0; hi < bags.length; hi++) {
+        var cand = bags[hi];
+        if (cand.dead || cand.y >= bl0.y) continue;
+        var d = dist2(bl0, cand);
+        if (d < td) { td = d; tx = cand; }
+      }
+      if (boss && !boss.entering && boss.y < bl0.y && dist2(bl0, boss) < td) tx = boss;
+      if (tx) {
+        var sp = Math.sqrt(bl0.vx * bl0.vx + bl0.vy * bl0.vy);
+        var cur = Math.atan2(bl0.vy, bl0.vx), ta = Math.atan2(tx.y - bl0.y, tx.x - bl0.x);
+        var diff = ta - cur;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        var na = cur + Math.max(-bl0.homing, Math.min(bl0.homing, diff));
+        bl0.vx = Math.cos(na) * sp; bl0.vy = Math.sin(na) * sp;
+      }
+    }
+    bl0.y += bl0.vy; bl0.x += bl0.vx;
+  }
+  bullets = bullets.filter(function (bl) { return !bl.dead && bl.y > -20 && bl.x > -30 && bl.x < W + 30; });
+  for (var ebi = 0; ebi < ebullets.length; ebi++) {
+    ebullets[ebi].x += ebullets[ebi].vx * slow;
+    ebullets[ebi].y += ebullets[ebi].vy * slow;
+  }
+  ebullets = ebullets.filter(function (eb) {
+    return eb.y < H + 20 && eb.y > -20 && eb.x > -20 && eb.x < W + 20;
+  });
+
   for (var i = 0; i < bags.length; i++) {
     var e = bags[i];
-    e.y += e.sp; e.x += e.drift; e.t++;
+    e.y += e.sp * slow; e.x += e.drift; e.t++;
     if (e.x < e.r || e.x > W - e.r) e.drift *= -1;
   }
   for (var ei = 0; ei < bags.length; ei++) {
     var bag = bags[ei];
+    if (restFrames > 0) break;
     for (var bli = 0; bli < bullets.length; bli++) {
       var bl = bullets[bli];
+      if (bl.dead || bl.hit.indexOf(bag.uid) >= 0) continue;
       if (dist2(bag, bl) < (bag.r + bl.r) * (bag.r + bl.r)) {
-        bl.dead = true;
-        bag.hp--;
-        burst(bl.x, bl.y, C.lightGold, 5, 3);
-        audio.sfx.hit();
-        if (bag.hp <= 0) {
-          bag.dead = true;
-          addScore(1, bag.x, bag.y);
-          burst(bag.x, bag.y, C.brightRed, 16, 4);
-          dropPower(bag.x, bag.y);
-          shake = 5;
-        }
+        bl.hit.push(bag.uid);
+        if (bl.boom > 0) explode(bl.x, bl.y, 28 + bl.boom * 12, 1);
+        damageTarget(bag, bl.dmg, bl.x, bl.y);
+        if (bl.pierce > 0) bl.pierce--; else bl.dead = true;
+        if (bl.dead) break;
       }
     }
   }
   if (boss && !boss.entering) {
     for (var bbi = 0; bbi < bullets.length; bbi++) {
       var bbl = bullets[bbi];
+      if (bbl.dead || bbl.hit.indexOf(boss.uid) >= 0) continue;
       if (dist2(boss, bbl) < (boss.r + bbl.r) * (boss.r + bbl.r)) {
-        bbl.dead = true;
-        boss.hp--;
-        burst(bbl.x, bbl.y, C.lightGold, 4, 3);
-        if (boss.hp <= 0) {
-          for (var q = 0; q < 60; q++) {
-            burst(boss.x + (Math.random() - 0.5) * boss.r,
-              boss.y + (Math.random() - 0.5) * boss.r, C.gold, 1, 6);
-          }
-          var bx = boss.x, by = boss.y;
-          var beforeLevel = level;
-          boss = null;
-          audio.setBossMode(false);
-          addScore(10, bx, by);
-          audio.sfx.boom();
-          shake = 22;
-          if (level === beforeLevel) banner('迎福成功', C.green);
-          break;
-        }
+        bbl.hit.push(boss.uid);
+        if (bbl.boom > 0) explode(bbl.x, bbl.y, 28 + bbl.boom * 12, 1);
+        damageTarget(boss, bbl.dmg, bbl.x, bbl.y);
+        if (bbl.pierce > 0) bbl.pierce--; else bbl.dead = true;
+        if (!boss || bbl.dead) break;
       }
     }
   }
@@ -560,6 +693,33 @@ function update(dt) {
       }
     }
     if (circRect(boss, sheep)) hurt();
+  }
+
+  // 乾坤法轮：护身绞杀福袋并弹碎福珠
+  var olv = wlv('orb');
+  if (olv > 0) {
+    for (var oi = 0; oi < olv; oi++) {
+      var oa = frame * 0.08 + oi * Math.PI * 2 / olv;
+      var op = { x: sheep.x + Math.cos(oa) * 46, y: sheep.y + Math.sin(oa) * 46 };
+      for (var obi = 0; obi < bags.length; obi++) {
+        var obe = bags[obi];
+        if (!obe.dead && frame - (obe.orbCd || -99) > 14 && dist2(op, obe) < (obe.r + 11) * (obe.r + 11)) {
+          obe.orbCd = frame;
+          damageTarget(obe, 1, op.x, op.y);
+        }
+      }
+      if (boss && !boss.entering && frame - (boss.orbCd || -99) > 14 && dist2(op, boss) < (boss.r + 11) * (boss.r + 11)) {
+        boss.orbCd = frame;
+        damageTarget(boss, 1, op.x, op.y);
+      }
+      for (var obb = 0; obb < ebullets.length; obb++) {
+        var oeb = ebullets[obb];
+        if (!oeb.dead && dist2(op, oeb) < (oeb.r + 11) * (oeb.r + 11)) {
+          oeb.dead = true;
+          burst(oeb.x, oeb.y, '#ff9f43', 5, 3);
+        }
+      }
+    }
   }
 
   for (var ebi2 = 0; ebi2 < ebullets.length; ebi2++) {
@@ -595,6 +755,10 @@ function update(dt) {
     pops[poi].life -= 0.02;
   }
   pops = pops.filter(function (po) { return po.life > 0; });
+  for (var blt = 0; blt < bolts.length; blt++) bolts[blt].life -= 0.06;
+  bolts = bolts.filter(function (b) { return b.life > 0; });
+  for (var bst = 0; bst < blasts.length; bst++) blasts[bst].life -= 0.06;
+  blasts = blasts.filter(function (e) { return e.life > 0; });
 }
 
 function draw() {
@@ -612,11 +776,12 @@ function draw() {
   ctx.save();
   if (shake > 0.5) ctx.translate(px((Math.random() - 0.5) * shake), px((Math.random() - 0.5) * shake));
 
+  sprites.drawEffects(ctx, W, H, bolts, blasts, phoenixes, wlv('frost'), frame);
   for (var bi = 0; bi < bullets.length; bi++) sprites.drawBullet(ctx, bullets[bi]);
   for (var ebi = 0; ebi < ebullets.length; ebi++) sprites.drawEBullet(ctx, ebullets[ebi]);
   for (var gi = 0; gi < bags.length; gi++) sprites.drawFuBag(ctx, bags[gi], false);
   if (boss) sprites.drawBoss(ctx, boss, W);
-  for (var pi = 0; pi < powerups.length; pi++) sprites.drawPower(ctx, powerups[pi]);
+  for (var pi = 0; pi < powerups.length; pi++) sprites.drawPower(ctx, powerups[pi], wlv(powerups[pi].type));
 
   if (state === 'play' || state === 'pause') {
     for (var ti = 0; ti < sheep.trail.length; ti++) {
@@ -627,6 +792,8 @@ function draw() {
       ctx.fillRect(px(tr.x - s / 2), px(tr.y), s, s);
     }
     if (!(sheep.inv > 0 && (frame >> 2) % 2 === 0)) {
+      if (wlv('wing') > 0) sprites.drawWing(ctx, sheep);
+      if (wlv('orb') > 0) sprites.drawOrb(ctx, sheep, frame, wlv('orb'));
       if (sheep.shield > 0) sprites.drawShield(ctx, sheep.x, sheep.y, frame, frame);
       sprites.drawSheep(ctx, sheep.x, sheep.y, frame);
     }
@@ -653,7 +820,8 @@ function draw() {
     ui.drawHUD(ctx, {
       score: score, level: level, lives: lives, best: best, bestLevel: bestLevel,
       levelProgress: levelProgress(), levelNeed: cfg.levelNeed(level),
-      levelTitle: cfg.levelName(level), state: state
+      levelTitle: cfg.levelName(level), state: state,
+      weapons: activeWeapons()
     });
     var ctrlBtns = ui.getButtons('play', uiOpts());
     for (var cbi = 0; cbi < ctrlBtns.length; cbi++) ui.drawButton(ctx, ctrlBtns[cbi]);

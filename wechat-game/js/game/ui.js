@@ -3,6 +3,7 @@
  * 微信小游戏无 DOM，所有界面均在 Canvas 内绘制。
  */
 var cfg = require('../core/config.js');
+var wp = require('../core/weapons.js');
 var C = cfg.C;
 var FONT = cfg.FONT;
 var NUM_FONT = cfg.NUM_FONT;
@@ -32,8 +33,8 @@ function getButtons(state, opts) {
   opts = opts || {};
   if (state === 'start') {
     return [
-      { id: 'start', x: 120, y: 452, w: 240, h: 48, label: '开始寻福', style: 'gold' },
-      { id: 'rank', x: 150, y: 510, w: 180, h: 38, label: '好友排行', style: 'ghost' }
+      { id: 'start', x: 120, y: 458, w: 240, h: 48, label: '开始寻福', style: 'gold' },
+      { id: 'rank', x: 150, y: 514, w: 180, h: 38, label: '好友排行', style: 'ghost' }
     ];
   }
   if (state === 'pause') {
@@ -142,6 +143,49 @@ function drawHUD(ctx, data) {
   text(ctx, (data.levelProgress || 0) + '/' + (data.levelNeed || 1), 332, 79, 9,
     C.lightGold, 'right', NUM_FONT, true);
   ctx.restore();
+  drawWeaponBar(ctx, data.weapons);
+}
+
+/** 当前生效兵谱徽章条（重复拾取升阶、到期自动消失） */
+function drawWeaponBar(ctx, weapons) {
+  if (!weapons || !weapons.length) return;
+  var x = 10, y = 94, right = 418;
+  for (var i = 0; i < weapons.length; i++) {
+    var w = weapons[i], label = w.ch + ' ' + w.name.slice(0, 2) + ' ' + w.lv + '阶';
+    ctx.font = 'bold 10px ' + FONT;
+    var bw = Math.ceil(ctx.measureText(label).width) + 12;
+    if (x + bw > right) { x = 10; y += 22; }
+    ctx.fillStyle = 'rgba(20,10,28,.84)';
+    ctx.strokeStyle = w.color;
+    ctx.lineWidth = 1;
+    roundRect(ctx, x, y, bw, 18, 4);
+    ctx.fill();
+    ctx.stroke();
+    text(ctx, label, x + bw / 2, y + 9, 10, w.color, 'center', FONT, true);
+    x += bw + 4;
+  }
+}
+
+/** 开始界面兵谱图鉴：12 种兵谱与解锁关卡 */
+function drawLegend(ctx) {
+  var list = wp.WEAPONS, x0 = 58, y0 = 406, cw = 57, ch = 17, gap = 3;
+  for (var i = 0; i < list.length; i++) {
+    var w = list[i], col = i % 6, row = (i / 6) | 0;
+    var x = x0 + col * (cw + gap), y = y0 + row * (ch + 3);
+    ctx.fillStyle = 'rgba(11,10,31,.65)';
+    ctx.strokeStyle = 'rgba(245,197,66,.35)';
+    ctx.lineWidth = 1;
+    roundRect(ctx, x, y, cw, ch, 3);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = C.ink;
+    ctx.fillRect(x + 3, y + 3, 11, 11);
+    ctx.strokeStyle = w.color;
+    ctx.strokeRect(x + 3, y + 3, 11, 11);
+    text(ctx, w.ch, x + 8.5, y + 8.5, 9, w.color, 'center', FONT, true);
+    text(ctx, w.name.slice(0, 2), x + 17, y + 8.5, 9, C.cream, 'left');
+    text(ctx, String(w.unlock), x + cw - 4, y + 8.5, 8, C.gold, 'right', NUM_FONT, true);
+  }
 }
 
 function drawPanel(ctx, x, y, w, h) {
@@ -198,26 +242,26 @@ function drawOverlay(ctx, state, opts) {
     ctx.fillStyle = 'rgba(11,10,31,.68)';
     ctx.strokeStyle = 'rgba(245,197,66,.5)';
     ctx.lineWidth = 1;
-    roundRect(ctx, 58, 250, 364, 168, 8);
+    roundRect(ctx, 58, 246, 364, 152, 8);
     ctx.fill();
     ctx.stroke();
     var lines = [
       ['■ 移动：', '左右滑动屏幕 / 拖动瑞羊'],
       ['■ 发射：', '轻点 / 按住屏幕发射金针'],
       ['■ 过关：', '攒够目标分过关，难度逐级提升'],
-      ['■ 道具：', '接住「连 / 三 / 盾」金符增益'],
-      ['■ 规则：', '每 5 关福袋王来袭；3 颗心用尽结束']
+      ['■ 兵谱：', '接金符得武技，重复拾取升至 3 阶'],
+      ['■ 规则：', '每 5 关福袋王来袭；过关回 1 颗心']
     ];
     for (var i = 0; i < lines.length; i++) {
-      var ly = 272 + i * 30;
+      var ly = 266 + i * 29;
       text(ctx, lines[i][0], 72, ly, 12, C.lightGold, 'left', FONT, true);
       text(ctx, lines[i][1], 138, ly, 12, C.cream, 'left');
     }
 
-    text(ctx, '过关回 1 颗心 · 连 连发  三 三向  盾 护盾', W / 2, 434, 11, C.muted);
+    drawLegend(ctx);
     drawButton(ctx, buttons[0]);
     drawButton(ctx, buttons[1]);
-    text(ctx, '历史最高分：' + opts.best + ' · 最高第 ' + opts.bestLevel + ' 关', W / 2, 564, 12, C.lightGold);
+    text(ctx, '历史最高分：' + opts.best + ' · 最高第 ' + opts.bestLevel + ' 关', W / 2, 568, 12, C.lightGold);
   } else if (state === 'pause') {
     drawPanel(ctx, 54, 182, 372, 290);
     text(ctx, '暂停中', W / 2, 234, 30, C.lightGold, 'center', FONT, true);

@@ -54,7 +54,7 @@ module.exports = {
   BULLET_SPEED: 11,
   INVINCIBLE_FRAMES: 80,
   POWER_DURATION: 480,
-  MAX_SHIELD: 3,
+  MAX_SHIELD: 5,
 
   // 色彩 token（国潮）
   C: {

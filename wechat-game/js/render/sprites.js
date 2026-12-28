@@ -3,6 +3,7 @@
  * 包含：国潮瑞羊、金环护盾、红色福袋、福袋王、金符道具、金针、福珠
  */
 var cfg = require('../core/config.js');
+var wp = require('../core/weapons.js');
 var C = cfg.C;
 var FONT = cfg.FONT;
 
@@ -351,33 +352,206 @@ function drawBoss(ctx, bo, W) {
 }
 
 function powerColor(type) {
-  return type === 'rapid' ? C.lightGold : (type === 'triple' ? C.green : C.cyan);
+  return wp.WMAP[type] ? wp.WMAP[type].color : C.gold;
 }
 
-/** 金符道具 */
-function drawPower(ctx, p) {
-  var c = powerColor(p.type), s = 22;
+/** 兵谱金符道具（带已持有阶数角标） */
+function drawPower(ctx, p, curLv) {
+  var w = wp.WMAP[p.type], c = w ? w.color : C.gold, s = 24;
   var x = Math.round(p.x - s / 2), y = Math.round(p.y - s / 2);
+  ctx.save();
+  ctx.shadowColor = c;
+  ctx.shadowBlur = 8;
   ctx.fillStyle = C.ink;
   ctx.fillRect(x - 2, y - 2, s + 4, s + 4);
   ctx.strokeStyle = c;
   ctx.lineWidth = 2;
   ctx.strokeRect(x, y, s, s);
+  ctx.shadowBlur = 0;
   ctx.fillStyle = c;
-  ctx.font = 'bold 14px ' + FONT;
+  ctx.font = 'bold 15px ' + FONT;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(p.type === 'rapid' ? '连' : (p.type === 'triple' ? '三' : '盾'),
-    Math.round(p.x), Math.round(p.y + 1));
+  ctx.fillText(w ? w.ch : '福', Math.round(p.x), Math.round(p.y + 1));
+  if (curLv > 0) {
+    ctx.fillStyle = C.lightGold;
+    ctx.font = 'bold 9px Georgia,serif';
+    ctx.fillText('↑' + curLv, Math.round(p.x + s / 2 + 3), Math.round(y - 2));
+  }
+  ctx.restore();
 }
 
-/** 玩家金针 */
+/** 玩家弹药：金针 / 镇福重锤 / 火凤火羽 */
 function drawBullet(ctx, bl) {
-  var x = Math.round(bl.x - 1), y = Math.round(bl.y - 10);
-  ctx.fillStyle = C.cream;
-  ctx.fillRect(x, y, 3, 10);
-  ctx.fillStyle = C.gold;
-  ctx.fillRect(x, Math.round(bl.y - 4), 3, 6);
+  var x = Math.round(bl.x), y = Math.round(bl.y);
+  ctx.save();
+  if (bl.kind === 'hammer') {
+    ctx.translate(x, y);
+    ctx.rotate(Math.sin(bl.y * 0.18) * 0.15);
+    ctx.shadowColor = '#ff6b7a';
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = C.red;
+    ctx.strokeStyle = C.lightGold;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, bl.r + 1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = C.lightGold;
+    ctx.font = 'bold 10px ' + FONT;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('福', 0, 0);
+  } else if (bl.kind === 'feather') {
+    ctx.shadowColor = '#ff4d6d';
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = '#ff6b4d';
+    ctx.beginPath();
+    ctx.moveTo(x, y - 11);
+    ctx.quadraticCurveTo(x + bl.r + 3, y, x, y + 8);
+    ctx.quadraticCurveTo(x - bl.r - 3, y, x, y - 11);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = C.lightGold;
+    ctx.beginPath();
+    ctx.arc(x, y - 2, 2, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    ctx.shadowColor = C.gold;
+    ctx.shadowBlur = 6;
+    ctx.fillStyle = C.cream;
+    ctx.fillRect(x - 1, y - 10, 3, 10);
+    ctx.fillStyle = C.gold;
+    ctx.fillRect(x - 1, y - 4, 3, 6);
+  }
+  ctx.restore();
+}
+
+/** 祥云副炮 */
+function drawWing(ctx, sheep) {
+  for (var s = -1; s <= 1; s += 2) {
+    var x = sheep.x + s * 34, y = sheep.y + 4;
+    ctx.fillStyle = 'rgba(124,246,255,.9)';
+    ctx.strokeStyle = C.lightGold;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + s * 12, y - 7);
+    ctx.lineTo(x + s * 9, y + 3);
+    ctx.lineTo(x + s * 15, y + 8);
+    ctx.lineTo(x, y + 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = C.gold;
+    ctx.fillRect(x - 2, y - 4, 4, 3);
+  }
+}
+
+/** 乾坤法轮 */
+function drawOrb(ctx, sheep, frame, lv) {
+  ctx.save();
+  ctx.shadowColor = '#ff9f43';
+  ctx.shadowBlur = 10;
+  for (var i = 0; i < lv; i++) {
+    var a = frame * 0.08 + i * Math.PI * 2 / lv;
+    var x = sheep.x + Math.cos(a) * 46, y = sheep.y + Math.sin(a) * 46;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(-a);
+    ctx.strokeStyle = '#ff9f43';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, 9, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = C.lightGold;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 5, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = C.lightGold;
+    ctx.fillRect(-1.2, -11, 2.4, 3);
+    ctx.fillRect(-1.2, 8, 2.4, 3);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+/** 落雷、爆裂、火凤与冰封霜雾 */
+function drawEffects(ctx, W, H, bolts, blasts, phoenixes, frostLv, frame) {
+  for (var i = 0; i < bolts.length; i++) {
+    var b = bolts[i];
+    ctx.save();
+    ctx.strokeStyle = '#e5d4ff';
+    ctx.lineWidth = 3 * b.life + 1;
+    ctx.shadowColor = '#c79bff';
+    ctx.shadowBlur = 12;
+    ctx.beginPath();
+    ctx.moveTo(b.x1, 0);
+    for (var k = 1; k < 7; k++) {
+      var jx = Math.sin(frame * 0.9 + k * 3.7) * 13;
+      ctx.lineTo(b.x1 + jx, b.y2 * k / 7);
+    }
+    ctx.lineTo(b.x2, b.y2);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(230,220,255,' + (b.life * 0.5).toFixed(2) + ')';
+    ctx.beginPath();
+    ctx.arc(b.x2, b.y2, 18 * b.life + 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  for (var j = 0; j < blasts.length; j++) {
+    var e = blasts[j];
+    ctx.save();
+    ctx.strokeStyle = '#ff9f43';
+    ctx.lineWidth = 3 * e.life;
+    ctx.globalAlpha = e.life * 0.85;
+    ctx.beginPath();
+    ctx.arc(e.x, e.y, e.r * (1.2 - e.life * 0.4), 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,123,84,' + (e.life * 0.25).toFixed(2) + ')';
+    ctx.beginPath();
+    ctx.arc(e.x, e.y, e.r * (1.1 - e.life * 0.4), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  for (var p = 0; p < phoenixes.length; p++) {
+    var ph = phoenixes[p], fl = Math.sin(ph.t * 0.45) * 10;
+    ctx.save();
+    ctx.translate(ph.x, ph.y);
+    ctx.scale(ph.dir, 1);
+    ctx.shadowColor = '#ff4d6d';
+    ctx.shadowBlur = 18;
+    ctx.fillStyle = '#ff5c4d';
+    ctx.strokeStyle = C.lightGold;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(16, 0);
+    ctx.quadraticCurveTo(-4, -18, -24, -22 - fl);
+    ctx.lineTo(-12, -4);
+    ctx.lineTo(-40, 2);
+    ctx.lineTo(-12, 7);
+    ctx.lineTo(-24, 20 + fl);
+    ctx.quadraticCurveTo(-4, 15, 16, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = C.lightGold;
+    ctx.beginPath();
+    ctx.arc(9, -2, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  if (frostLv > 0) {
+    var g = ctx.createRadialGradient(W / 2, H / 2, H * 0.25, W / 2, H / 2, H * 0.72);
+    g.addColorStop(0, 'rgba(155,231,255,0)');
+    g.addColorStop(1, 'rgba(155,231,255,' + (0.08 * frostLv).toFixed(2) + ')');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+  }
 }
 
 /** 福袋王发射的福珠 */
@@ -401,5 +575,8 @@ module.exports = {
   drawPower: drawPower,
   drawBullet: drawBullet,
   drawEBullet: drawEBullet,
+  drawWing: drawWing,
+  drawOrb: drawOrb,
+  drawEffects: drawEffects,
   powerColor: powerColor
 };
