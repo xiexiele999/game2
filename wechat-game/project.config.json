@@ -1,0 +1,19 @@
+{
+  "description": "瑞羊迎福 · 2027 丁未羊年国潮微信小游戏（纯代码绘制，无外部素材）",
+  "packOptions": {
+    "ignore": [],
+    "include": []
+  },
+  "setting": {
+    "urlCheck": false,
+    "es6": true,
+    "enhance": false,
+    "minified": false,
+    "compileHotReLoad": true
+  },
+  "compileType": "game",
+  "libVersion": "2.19.0",
+  "appid": "touristappid",
+  "projectname": "rui-yang-ying-fu",
+  "condition": {}
+}
