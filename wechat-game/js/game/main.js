@@ -443,7 +443,7 @@ function resumeForAd() {
 function update(dt) {
   frame++;
   var boost = state === 'play' ? 1 : 0.4;
-  bg.update(boost);
+  bg.update(boost, level, !!boss);
   if (bannerT > 0 && --bannerT === 0) { bannerTxt = ''; bannerSub = ''; }
   if (shake > 0) shake *= 0.9;
   if (shake < 0.5) shake = 0;
