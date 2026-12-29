@@ -173,28 +173,79 @@ function drawSheep(ctx, x, y, t) {
     ctx.fill();
   }
 
-  // 眼睛
-  ctx.fillStyle = C.ink;
+  // 面部：定稿头像「星亮眼」同款喜庆表情（其余部件保持原图不变）
+  // 粉嫩脸晕 + 双颊腮红
+  var faceBlush = ctx.createRadialGradient(0, -8, 1, 0, -8, 11);
+  faceBlush.addColorStop(0, 'rgba(247,140,168,.38)');
+  faceBlush.addColorStop(1, 'rgba(247,140,168,0)');
+  ctx.fillStyle = faceBlush;
   ctx.beginPath();
-  ctx.arc(-4.6, -8.5, 1.9, 0, Math.PI * 2);
-  ctx.arc(4.6, -8.5, 1.9, 0, Math.PI * 2);
+  ellipsePath(ctx, 0, -8, 10.5, 8.5, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(-5.1, -9.4, 1.1, 1.1);
-  ctx.fillRect(4.1, -9.4, 1.1, 1.1);
+  for (dir = -1; dir <= 1; dir += 2) {
+    var cheek = ctx.createRadialGradient(dir * 6.8, -6.6, 0.4, dir * 6.8, -6.6, 4.6);
+    cheek.addColorStop(0, 'rgba(244,118,150,.65)');
+    cheek.addColorStop(1, 'rgba(244,118,150,0)');
+    ctx.fillStyle = cheek;
+    ctx.beginPath();
+    ctx.arc(dir * 6.8, -6.6, 4.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
-  // 鼻与嘴
-  ctx.fillStyle = C.blush;
+  // 弯月笑眉
+  ctx.strokeStyle = C.deepRed;
+  ctx.lineWidth = 1.1;
+  ctx.lineCap = 'round';
+  for (dir = -1; dir <= 1; dir += 2) {
+    ctx.beginPath();
+    ctx.moveTo(dir * 2.4, -11.6);
+    ctx.quadraticCurveTo(dir * 5, -14.2, dir * 7.6, -11.8);
+    ctx.stroke();
+  }
+
+  // 星亮眼：大圆黑瞳 + 双点高光 + 眼角金色星芒
+  var twinkle = 0.78 + 0.22 * Math.sin(t * 0.12);
+  for (dir = -1; dir <= 1; dir += 2) {
+    var ex = dir * 4.5, ey = -8.2;
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.arc(ex, ey, 3.05, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = C.ink;
+    ctx.beginPath();
+    ctx.arc(ex, ey, 2.55, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.arc(ex - 0.8, ey - 0.9, 0.85, 0, Math.PI * 2);
+    ctx.arc(ex + 0.85, ey + 0.8, 0.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.save();
+    ctx.globalAlpha = twinkle;
+    ctx.translate(dir * 8.4, -10.4);
+    ctx.fillStyle = C.lightGold;
+    ctx.beginPath();
+    ctx.moveTo(0, -2.3);
+    ctx.quadraticCurveTo(0.45, -0.45, 2.3, 0);
+    ctx.quadraticCurveTo(0.45, 0.45, 0, 2.3);
+    ctx.quadraticCurveTo(-0.45, 0.45, -2.3, 0);
+    ctx.quadraticCurveTo(-0.45, -0.45, 0, -2.3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // 粉鼻与喜庆笑嘴
+  ctx.fillStyle = '#f48aa4';
   ctx.beginPath();
-  ellipsePath(ctx, 0, -5.6, 2, 1.4, 0, 0, Math.PI * 2);
+  ellipsePath(ctx, 0, -5.5, 1.6, 1.2, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.strokeStyle = C.deepRed;
-  ctx.lineWidth = 1;
+  ctx.lineWidth = 1.1;
   ctx.beginPath();
-  ctx.moveTo(0, -4.2);
-  ctx.quadraticCurveTo(-2, -2.8, -3.4, -3.8);
-  ctx.moveTo(0, -4.2);
-  ctx.quadraticCurveTo(2, -2.8, 3.4, -3.8);
+  ctx.moveTo(-3.9, -4.4);
+  ctx.quadraticCurveTo(-1.9, -1.9, 0, -3.5);
+  ctx.quadraticCurveTo(1.9, -1.9, 3.9, -4.4);
   ctx.stroke();
 
   // 前蹄
