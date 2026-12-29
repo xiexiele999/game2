@@ -11,6 +11,10 @@ var platform = require('../platform/platform.js');
 var config = require('../platform/config.js');
 
 var UNIT_ID = config.ads.rewardUnitId;
+var HAS_UNIT_ID = typeof UNIT_ID === 'string' && UNIT_ID.indexOf('adunit-') === 0;
+// 本地联调预览：仅在开启开关、未配置真实广告位、且非正式版时生效
+var PREVIEW = !!(config.ads && config.ads.debugPreview) && !HAS_UNIT_ID
+  && platform.getEnvVersion() !== 'release';
 var rewardAd = null;
 var rewardReady = false;
 var showing = false;
@@ -48,7 +52,7 @@ function reload() {
 
 function init(lifecycleHandlers) {
   if (lifecycleHandlers) handlers = lifecycleHandlers;
-  if (typeof UNIT_ID !== 'string' || UNIT_ID.indexOf('adunit-') !== 0) return;
+  if (!HAS_UNIT_ID) return;
   rewardAd = platform.createRewardedVideoAd(UNIT_ID);
   if (!rewardAd) return;
 
@@ -84,9 +88,11 @@ function init(lifecycleHandlers) {
   reload();
 }
 
-/** 按钮是否展示的唯一依据：广告实例存在且已确认有填充、当前未在播放 */
+function isPreviewMode() { return PREVIEW; }
+
+/** 按钮是否展示的唯一依据：真实广告有填充，或处于允许的本地联调预览模式 */
 function canShowReward() {
-  return !showing && !!rewardAd && rewardReady;
+  return !showing && ((!!rewardAd && rewardReady) || PREVIEW);
 }
 
 /** 仅由用户点击按钮调用；onComplete 仅在完整观看后执行 */
@@ -95,6 +101,7 @@ function showReward(onComplete) {
   showing = true;
   pendingReward = typeof onComplete === 'function' ? onComplete : null;
   handlers.onPause();
+  if (PREVIEW) return true;
   asPromise(function () { return rewardAd.show(); }).catch(function (err) {
     console.warn('[ads] reward show failed, retry after load:', errText(err));
     return reload().then(function () {
@@ -109,6 +116,18 @@ function showReward(onComplete) {
     });
   });
   return true;
+}
+
+/** 本地预览层选择结果：ended=true 等同完整观看，false 等同中途退出 */
+function resolvePreview(ended) {
+  if (!PREVIEW || !showing) return;
+  showing = false;
+  var rewardFn = pendingReward;
+  pendingReward = null;
+  if (ended && typeof rewardFn === 'function') {
+    try { rewardFn(); } catch (e) { console.error('[ads] preview reward error:', e); }
+  }
+  if (!hidden) handlers.onResume();
 }
 
 /** 切后台：广告展示中则维持暂停状态，原生广告由系统暂停 */
@@ -130,6 +149,8 @@ module.exports = {
   canShowReward: canShowReward,
   showReward: showReward,
   isShowing: isShowing,
+  isPreviewMode: isPreviewMode,
+  resolvePreview: resolvePreview,
   onBackground: onBackground,
   onForeground: onForeground
 };

@@ -116,6 +116,19 @@ function getLaunchOptions() {
   try { return api.getLaunchOptionsSync(); } catch (e) { return null; }
 }
 
+/** 运行环境版本：develop（开发版）/ trial（体验版）/ release（正式版） */
+function getEnvVersion() {
+  if (api && typeof api.getAccountInfoSync === 'function') {
+    try {
+      var info = api.getAccountInfoSync();
+      if (info && info.miniProgram && info.miniProgram.envVersion) {
+        return info.miniProgram.envVersion;
+      }
+    } catch (e) {}
+  }
+  return 'develop';
+}
+
 function vibrateLight() {
   if (api && typeof api.vibrateShort === 'function') {
     try { api.vibrateShort({ type: 'light', fail: function () {} }); } catch (e) {}
@@ -221,6 +234,7 @@ module.exports = {
   onFrame: onFrame,
   cancelFrame: cancelFrame,
   getLaunchOptions: getLaunchOptions,
+  getEnvVersion: getEnvVersion,
   vibrateLight: vibrateLight,
   login: login,
   share: share,

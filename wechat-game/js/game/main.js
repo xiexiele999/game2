@@ -475,6 +475,11 @@ function onTouchStart(res) {
   if (!list || !list.length) return;
   var t = list[0];
   var x = toDesignX(t.clientX), y = toDesignY(t.clientY);
+  if (ads.isPreviewMode() && ads.isShowing()) {
+    var pv = ui.hitTest(x, y, ui.getPreviewButtons());
+    if (pv) ads.resolvePreview(pv.id === 'previewEnded');
+    return;
+  }
   var hit = ui.hitTest(x, y, ui.getButtons(state, uiOpts()));
   if (hit) {
     if (activeTouchId === null || t.identifier === activeTouchId) handleButton(hit.id);
@@ -874,6 +879,7 @@ function draw() {
   } else if (state === 'start' || state === 'pause' || state === 'over') {
     ui.drawOverlay(ctx, state, uiOpts());
   }
+  if (ads.isPreviewMode() && ads.isShowing()) ui.drawPreviewOverlay(ctx);
   ctx.restore();
 }
 
@@ -952,6 +958,7 @@ module.exports = {
       canDouble: !doubled && ads.canShowReward(),
       adReady: ads.canShowReward(),
       adShowing: ads.isShowing(),
+      previewMode: ads.isPreviewMode(),
       canvasSize: [screenW, screenH], scale: scale,
       offset: [offsetX, offsetY]
     };

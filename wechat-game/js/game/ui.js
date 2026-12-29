@@ -317,6 +317,29 @@ function drawOverlay(ctx, state, opts) {
   ctx.restore();
 }
 
+/** 本地联调预览层按钮：仅用于未配置真实广告位时的流程验证 */
+function getPreviewButtons() {
+  return [
+    { id: 'previewEnded', x: 96, y: 362, w: 288, h: 48, label: '模拟完整观看', style: 'gold' },
+    { id: 'previewExit', x: 96, y: 422, w: 288, h: 44, label: '模拟中途退出', style: 'ghost' }
+  ];
+}
+
+function drawPreviewOverlay(ctx) {
+  ctx.save();
+  ctx.fillStyle = 'rgba(8,6,18,.94)';
+  ctx.fillRect(0, 0, W, H);
+  drawPanel(ctx, 44, 140, 392, 360);
+  text(ctx, '调试预览 · 非正式广告', W / 2, 190, 20, C.lightGold, 'center', FONT, true);
+  text(ctx, '当前尚未配置真实激励视频广告位 ID', W / 2, 232, 13, C.cream);
+  text(ctx, '此界面仅用于联调按钮位置与奖励流程', W / 2, 258, 12, C.muted);
+  text(ctx, '正式版不会显示，也不会调用广告接口', W / 2, 282, 12, C.muted);
+  text(ctx, '选择模拟结果继续：', W / 2, 326, 12, C.jade, 'center', FONT, true);
+  var bs = getPreviewButtons();
+  for (var i = 0; i < bs.length; i++) drawButton(ctx, bs[i]);
+  ctx.restore();
+}
+
 function drawBanner(ctx, txt, color, sub) {
   text(ctx, txt, W / 2, H * 0.40, 24, color || C.lightGold, 'center', FONT, true);
   if (sub) text(ctx, sub, W / 2, H * 0.40 + 30, 13, C.cream, 'center', FONT, true);
@@ -330,5 +353,7 @@ module.exports = {
   drawHUD: drawHUD,
   drawRankFrame: drawRankFrame,
   drawOverlay: drawOverlay,
+  drawPreviewOverlay: drawPreviewOverlay,
+  getPreviewButtons: getPreviewButtons,
   drawBanner: drawBanner
 };

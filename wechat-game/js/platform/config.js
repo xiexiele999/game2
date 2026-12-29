@@ -10,7 +10,11 @@ module.exports = {
   ads: {
     // 将真实激励视频广告位 ID 填入此处，例如：'adunit-xxxxxxxxxxxxxxxx'
     // 两个场景（死亡复活、双倍分数）共用这一个官方激励视频广告位
-    rewardUnitId: ''
+    rewardUnitId: '',
+    // 本地联调预览开关：未配置真实广告位 ID 时，可在开发者工具/体验版显示两个按钮，
+    // 用本地预览层模拟「完整观看 / 中途退出」验证奖励流程；不调用任何广告接口。
+    // 正式版（envVersion === 'release'）会自动忽略此开关，发布前建议改回 false。
+    debugPreview: true
   },
 
   share: {

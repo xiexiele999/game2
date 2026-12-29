@@ -51,7 +51,7 @@
 
 | 维度 | 微信 | 抖音 | 本项目实现 |
 | --- | --- | --- | --- |
-| 开通前提 | 流量主 + 激励视频广告位（来源：微信广告官方《小游戏流量主开通流程》，ad.weixin.qq.com/docs/237，核对 2026-12-29；以官方最新为准） | 流量主 + 激励视频广告位 | `js/platform/config.js` 中 `rewardUnitId` 留空或格式非 `adunit-` 开头时不创建实例，两个按钮自动降级隐藏 |
+| 开通前提 | 流量主 + 激励视频广告位（来源：微信广告官方《小游戏流量主开通流程》，ad.weixin.qq.com/docs/237，核对 2026-12-29；以官方最新为准） | 流量主 + 激励视频广告位 | `js/platform/config.js` 中 `rewardUnitId` 留空或格式非 `adunit-` 开头时不创建实例，两个按钮自动降级隐藏；未拿到真实 ID 时可开启 `debugPreview: true` 在开发版/体验版用本地预览层联调按钮与奖励流程，正式版（`envVersion === 'release'`）自动禁用且零广告接口调用 |
 | 激励视频 | `wx.createRewardedVideoAd({adUnitId})` 基础库 2.0.4+，**全局单例**；`onClose(res).isEnded`（2.1.0+）标识完整观看；3.7.7+ 支持 `disableFallbackSharePage` 关闭 1004 兜底分享页（来源：微信开放文档小游戏广告专区，核对 2026-12-29） | `tt.createRewardedVideoAd({adUnitId})` 全局单例，基础库 1.3.0+；首次创建**不自动加载也不抛事件**，必须显式 `load()`；`onClose(res).isEnded` 同义 | `ads.js` 创建后即 `load()`，仅 `isEnded === true`（<2.1.0 时 `res === undefined`）才发奖；`show()` 失败按官方建议 `load()` 后重试 1 次；关闭后刷新填充状态；微信创建时关闭兜底分享页 |
 | 场景与合规 | 用户主动触发，奖励内容由流量主自定义；每人每日观看次数由平台侧限制 | 同左 | 仅「看广告复活」「看广告得双倍分数」两个主动点击入口；复活单局 1 次、死亡结算页位于「重新开始」上方，翻倍单局 1 次且用后置灰；**已移除自动插屏**，无强制观看、无诱导文案 |
 | 生命周期 | 激励视频原生组件层级最高，切后台由系统暂停，关闭时触发 `onClose` | 抖音 iOS 端播放/关闭会触发 `onShow`/`onHide`，安卓不会 | `ads.onBackground/onForeground` 与 `main.js` 联动：广告播放中切后台维持暂停，切回前台继续等 `onClose` 后恢复音频与帧循环，避免提前恢复 |
