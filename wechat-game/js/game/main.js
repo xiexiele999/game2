@@ -19,11 +19,13 @@ var W = cfg.W, H = cfg.H, C = cfg.C;
 var sys = platform.getSystemInfo();
 var screenW = sys.windowWidth || 375;
 var screenH = sys.windowHeight || 667;
+// 高分屏：按设备像素比放大画布真实像素，文字与描边在手机上才不会发糊
+var dpr = Math.min(3, Math.max(1, sys.pixelRatio || sys.devicePixelRatio || 1));
 var canvas = platform.createCanvas();
 var ctx = null;
 if (canvas) {
-  canvas.width = screenW;
-  canvas.height = screenH;
+  canvas.width = Math.round(screenW * dpr);
+  canvas.height = Math.round(screenH * dpr);
   ctx = canvas.getContext('2d');
   if (ctx && ctx.imageSmoothingEnabled !== undefined) ctx.imageSmoothingEnabled = false;
 }
@@ -823,6 +825,7 @@ function update(dt) {
 
 function draw() {
   if (!ctx) return;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = '#070614';
   ctx.fillRect(0, 0, screenW, screenH);
   ctx.save();

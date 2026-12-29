@@ -5,9 +5,11 @@
 var cfg = require('../core/config.js');
 var wp = require('../core/weapons.js');
 var ageBadge = require('../render/ageBadge.js');
+var sprites = require('../render/sprites.js');
 var app = require('../../app.js');
 var C = cfg.C;
 var FONT = cfg.FONT;
+var TITLE_FONT = cfg.TITLE_FONT || FONT;
 var NUM_FONT = cfg.NUM_FONT;
 var W = cfg.W, H = cfg.H;
 
@@ -35,8 +37,8 @@ function getButtons(state, opts) {
   opts = opts || {};
   if (state === 'start') {
     return [
-      { id: 'start', x: 110, y: 424, w: 260, h: 48, label: '开始寻福', style: 'gold' },
-      { id: 'rank', x: 140, y: 480, w: 200, h: 38, label: '好友排行', style: 'ghost' }
+      { id: 'start', x: 100, y: 378, w: 280, h: 56, label: '开始寻福', style: 'gold' },
+      { id: 'rank', x: 140, y: 450, w: 200, h: 44, label: '好友排行', style: 'ghost' }
     ];
   }
   if (state === 'pause') {
@@ -79,7 +81,7 @@ function getComplianceButtons() {
   var ar = ageBadge.RECT;
   return [
     { id: 'age', x: ar.x, y: ar.y, w: ar.w, h: ar.h },
-    { id: 'privacy', x: 90, y: 540, w: 300, h: 26 }
+    { id: 'privacy', x: 90, y: 534, w: 300, h: 28 }
   ];
 }
 
@@ -151,7 +153,7 @@ function drawButton(ctx, b) {
   ctx.fill();
   ctx.stroke();
   text(ctx, b.label, b.x + b.w / 2, b.y + b.h / 2,
-    b.style === 'reward' ? 16 : (b.h > 46 ? 17 : 14), fg, 'center', FONT, true);
+    b.style === 'reward' ? 17 : (b.h > 52 ? 20 : (b.h > 46 ? 17 : 15)), fg, 'center', FONT, true);
   ctx.restore();
 }
 
@@ -279,46 +281,51 @@ function drawOverlay(ctx, state, opts) {
 
   if (state === 'start') {
     drawPanel(ctx, 26, 32, 428, 592);
-    text(ctx, '✦ 2027 丁未羊年 · 国潮无尽闯关 ✦', W / 2, 62, 12, C.lightGold, 'center', FONT, true);
-    var gameName = app.config.name || '瑞羊迎福';
-    if (gameName.length === 4) {
-      text(ctx, gameName.slice(0, 2), W / 2 - 3, 112, 40, C.lightGold, 'center', FONT, true);
-      text(ctx, gameName.slice(2), W / 2 - 3, 158, 40, C.lightGold, 'center', FONT, true);
-    } else {
-      text(ctx, gameName, W / 2, 136, gameName.length > 6 ? 30 : 36, C.lightGold, 'center', FONT, true);
-    }
-    text(ctx, '吉羊踏云，福袋天降 —— 不限时闯关接福', W / 2, 192, 13, '#f2dfc6');
+    text(ctx, '✦ 丁未羊年 · 国潮迎福 ✦', W / 2, 60, 13, C.lightGold, 'center', FONT, true);
 
-    ctx.fillStyle = 'rgba(11,10,31,.74)';
+    // 中央瑞羊主视觉：让画面有焦点，代替大段玩法文字
+    ctx.save();
+    var halo = ctx.createRadialGradient(240, 150, 12, 240, 150, 82);
+    halo.addColorStop(0, 'rgba(245,197,66,.28)');
+    halo.addColorStop(0.7, 'rgba(245,197,66,.08)');
+    halo.addColorStop(1, 'rgba(245,197,66,0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(240, 150, 82, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(245,197,66,.52)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(240, 150, 68, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.translate(240, 152);
+    ctx.scale(3.1, 3.1);
+    sprites.drawSheep(ctx, 0, 0, 0);
+    ctx.restore();
+
+    var gameName = app.config.name || '瑞羊迎福';
+    text(ctx, gameName, W / 2, 268, gameName.length > 4 ? 36 : 46,
+      C.lightGold, 'center', TITLE_FONT, true);
+    text(ctx, '拖动走位 · 金针迎福', W / 2, 308, 15, '#fff4e0', 'center', FONT, true);
+
+    ctx.fillStyle = 'rgba(11,10,31,.72)';
     ctx.strokeStyle = 'rgba(245,197,66,.55)';
     ctx.lineWidth = 1;
-    roundRect(ctx, 48, 210, 384, 148, 9);
+    roundRect(ctx, 152, 328, 176, 28, 14);
     ctx.fill();
     ctx.stroke();
-    var lines = [
-      ['■ 移动：', '手指拖动屏幕，上下左右自由移动'],
-      ['■ 发射：', '轻点 / 按住屏幕发射金针'],
-      ['■ 过关：', '攒够目标分过关，难度逐级提升'],
-      ['■ 兵谱：', '接金符得武技，重复拾取升至 3 阶'],
-      ['■ 规则：', '每 5 关福袋王来袭；过关回 1 颗心']
-    ];
-    for (var i = 0; i < lines.length; i++) {
-      var ly = 230 + i * 29;
-      text(ctx, lines[i][0], 62, ly, 13, C.lightGold, 'left', FONT, true);
-      text(ctx, lines[i][1], 134, ly, 13, '#fff8ec', 'left');
-    }
+    text(ctx, '12 种兵谱 · 不限时闯关', W / 2, 342, 13, C.lightGold, 'center', FONT, true);
 
-    drawLegend(ctx);
     drawButton(ctx, buttons[0]);
     drawButton(ctx, buttons[1]);
-    text(ctx, '历史最高分：' + opts.best + ' · 最高第 ' + opts.bestLevel + ' 关', W / 2, 532, 13, C.lightGold);
-    text(ctx, '用户隐私保护指引 · 适龄提示 · 防沉迷说明', W / 2, 550, 11, C.lightGold, 'center', FONT, true);
-    ctx.strokeStyle = 'rgba(245,197,66,.65)';
+    text(ctx, '最高 ' + opts.best + ' 分 · 第 ' + opts.bestLevel + ' 关', W / 2, 516, 14, C.lightGold);
+    ctx.strokeStyle = 'rgba(245,197,66,.55)';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(120, 560);
-    ctx.lineTo(360, 560);
+    ctx.moveTo(110, 534);
+    ctx.lineTo(370, 534);
     ctx.stroke();
+    text(ctx, '用户隐私保护指引 · 适龄提示 · 防沉迷', W / 2, 548, 12, C.lightGold, 'center', FONT, true);
   } else if (state === 'pause') {
     drawPanel(ctx, 54, 182, 372, 290);
     text(ctx, '暂停中', W / 2, 234, 30, C.lightGold, 'center', FONT, true);
@@ -382,11 +389,11 @@ function drawAgeBadge(ctx) {
 function drawComplianceFooter(ctx) {
   ctx.save();
   text(ctx, '抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。',
-    W / 2, 574, 14, '#fff8ec');
+    W / 2, 572, 14, '#fff8ec');
   text(ctx, '适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。',
-    W / 2, 591, 14, '#fff8ec');
+    W / 2, 590, 14, '#fff8ec');
   text(ctx, '未成年人请在监护人指导下适度游戏，22:00–8:00 不可游玩',
-    W / 2, 606, 11, '#ffd98a');
+    W / 2, 608, 12, '#ffd98a');
   ctx.restore();
 }
 
@@ -406,11 +413,11 @@ function drawComplianceDialog(ctx, kind) {
     ctx.fill();
     text(ctx, '8+', W / 2, 149, 24, '#ffffff', 'center', NUM_FONT, true);
     var ageLines = [
-      ['游戏类型：', '休闲闯关 · 接福射击'],
+      ['游戏类型：', '休闲闯关 · 国潮迎福'],
       ['适用年龄：', '8 岁及以上'],
       ['监护提示：', '建议监护人陪同低龄玩家'],
-      ['内容描述：', '瑞羊躲避福袋、拾取金符，'],
-      ['', '无暴力、赌博、聊天与内购'],
+      ['内容描述：', '以金针点化天降福袋、迎取福珠'],
+      ['', '与兵谱金符，无暴力、赌博与内购'],
       ['防沉迷：', '未成年人 22:00–8:00 禁玩，'],
       ['', '实名与时长由微信平台管控'],
       ['功能说明：', '单机闯关、本地成绩存档、'],

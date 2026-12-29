@@ -79,8 +79,11 @@ module.exports = {
   },
 
   // 字体栈（系统字体，无外部字体文件）
-  FONT: '"KaiTi","STKaiti","Songti SC","Microsoft YaHei",serif',
-  NUM_FONT: 'Georgia,"Times New Roman",serif',
+  // 正文用无衬线黑体：笔画均匀、小字号在手机上清晰锐利
+  FONT: '"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Heiti SC",sans-serif',
+  // 大标题保留楷体国潮韵味（字号 >= 36 且加粗，清晰度不受影响）
+  TITLE_FONT: '"KaiTi","STKaiti","Songti SC","PingFang SC",serif',
+  NUM_FONT: 'Arial,"Helvetica Neue",sans-serif',
 
   STORAGE: cfg.storageKeys
 };
