@@ -73,6 +73,19 @@ function getButtons(state, opts) {
   ];
 }
 
+/** 开始界面合规入口热区：8+ 适龄提示图标与底部隐私保护指引 */
+function getComplianceButtons() {
+  return [
+    { id: 'age', x: 394, y: 70, w: 40, h: 40 },
+    { id: 'privacy', x: 110, y: 618, w: 260, h: 20 }
+  ];
+}
+
+/** 合规说明弹层按钮 */
+function getComplianceDialogButtons() {
+  return [{ id: 'closeCompliance', x: 120, y: 528, w: 240, h: 42, label: '我知道了', style: 'gold' }];
+}
+
 function hitTest(x, y, buttons) {
   for (var i = 0; i < buttons.length; i++) {
     var b = buttons[i];
@@ -351,6 +364,97 @@ function drawBanner(ctx, txt, color, sub) {
   if (sub) text(ctx, sub, W / 2, H * 0.40 + 30, 13, C.cream, 'center', FONT, true);
 }
 
+/** 开始界面右上角 8+ 适龄提示图标（绿色 8+ 档） */
+function drawAgeBadge(ctx) {
+  ctx.save();
+  var x = 394, y = 70, w = 40, h = 40;
+  ctx.fillStyle = '#2ead47';
+  ctx.strokeStyle = '#e8fff0';
+  ctx.lineWidth = 2;
+  roundRect(ctx, x, y, w, h, 8);
+  ctx.fill();
+  ctx.stroke();
+  text(ctx, '8+', x + w / 2, y + h / 2 + 1, 18, '#ffffff', 'center', NUM_FONT, true);
+  ctx.restore();
+}
+
+/** 开始界面底部：健康游戏忠告、防沉迷提示、隐私保护指引入口 */
+function drawComplianceFooter(ctx) {
+  ctx.save();
+  text(ctx, '抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。',
+    W / 2, 590, 10, '#d9c6b4');
+  text(ctx, '适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。',
+    W / 2, 604, 10, '#d9c6b4');
+  text(ctx, '未成年人请在监护人指导下适度游戏，22:00–8:00 不可游玩',
+    W / 2, 617, 10, '#f0c878');
+  text(ctx, '用户隐私保护指引 · 适龄提示 · 防沉迷说明',
+    W / 2, 630, 10, C.lightGold, 'center', FONT, true);
+  ctx.strokeStyle = 'rgba(245,197,66,.65)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(146, 635);
+  ctx.lineTo(334, 635);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** 合规说明弹层：适龄提示详情 / 隐私保护指引与防沉迷说明 */
+function drawComplianceDialog(ctx, kind) {
+  ctx.save();
+  ctx.fillStyle = 'rgba(8,6,18,.95)';
+  ctx.fillRect(0, 0, W, H);
+  drawPanel(ctx, 32, 62, 416, 520);
+  var isAge = kind === 'age';
+  text(ctx, isAge ? '适龄提示 · 8+' : '用户隐私保护指引与防沉迷说明',
+    W / 2, 106, 20, C.lightGold, 'center', FONT, true);
+
+  if (isAge) {
+    ctx.fillStyle = '#2ead47';
+    roundRect(ctx, 195, 128, 90, 42, 8);
+    ctx.fill();
+    text(ctx, '8+', W / 2, 149, 24, '#ffffff', 'center', NUM_FONT, true);
+    var ageLines = [
+      ['游戏类型：', '休闲闯关 · 接福射击'],
+      ['适用年龄：', '8 岁及以上'],
+      ['监护提示：', '建议监护人陪同低龄玩家'],
+      ['内容描述：', '瑞羊躲避福袋、拾取金符，'],
+      ['', '无暴力、赌博、聊天与内购'],
+      ['防沉迷：', '未成年人 22:00–8:00 禁玩，'],
+      ['', '实名与时长由微信平台管控'],
+      ['功能说明：', '单机闯关、本地成绩存档、'],
+      ['', '好友排行榜与主动广告（可选）']
+    ];
+    for (var i = 0; i < ageLines.length; i++) {
+      var ay = 202 + i * 32;
+      if (ageLines[i][0]) text(ctx, ageLines[i][0], 56, ay, 12, C.lightGold, 'left', FONT, true);
+      text(ctx, ageLines[i][1], 124, ay, 12, C.cream, 'left');
+    }
+  } else {
+    var privLines = [
+      ['收集信息：', '微信 openid（好友排行榜）、'],
+      ['', '本地最高分与静音设置'],
+      ['不收集：', '手机号、位置、通讯录等'],
+      ['使用目的：', '成绩存档、好友排行、'],
+      ['', '内容安全与防沉迷核验'],
+      ['第三方共享：', '仅在主动观看微信官方'],
+      ['', '激励视频时由平台处理'],
+      ['存储与权利：', '数据仅存本机，卸载即清除；'],
+      ['', '可在微信撤回授权、注销'],
+      ['未成年人保护：', '适龄 8+，无内购充值，'],
+      ['', '22:00–8:00 不可游玩']
+    ];
+    for (var j = 0; j < privLines.length; j++) {
+      var py = 156 + j * 31;
+      if (privLines[j][0]) text(ctx, privLines[j][0], 50, py, 11, C.lightGold, 'left', FONT, true);
+      text(ctx, privLines[j][1], 132, py, 11, C.cream, 'left');
+    }
+    text(ctx, '完整条款以微信公众平台公示的隐私保护指引为准',
+      W / 2, 508, 10, C.muted);
+  }
+  drawButton(ctx, getComplianceDialogButtons()[0]);
+  ctx.restore();
+}
+
 module.exports = {
   RANK_RECT: RANK_RECT,
   getButtons: getButtons,
@@ -361,5 +465,10 @@ module.exports = {
   drawOverlay: drawOverlay,
   drawPreviewOverlay: drawPreviewOverlay,
   getPreviewButtons: getPreviewButtons,
+  getComplianceButtons: getComplianceButtons,
+  getComplianceDialogButtons: getComplianceDialogButtons,
+  drawAgeBadge: drawAgeBadge,
+  drawComplianceFooter: drawComplianceFooter,
+  drawComplianceDialog: drawComplianceDialog,
   drawBanner: drawBanner
 };

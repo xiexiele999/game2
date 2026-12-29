@@ -38,6 +38,7 @@ var score = 0, level = 1, lives = 3, frame = 0, lastSpawn = 0, shake = 0;
 var elapsed = 0, restFrames = 0;
 var bannerT = 0, bannerTxt = '', bannerSub = '', bannerColor = C.lightGold;
 var overTitle = '福袋撞破啦', newRecord = false;
+var complianceKind = null;
 var doubled = false, revivedUsed = false, rankPrevState = 'start';
 var best = 0, bestLevel = 1;
 
@@ -476,6 +477,17 @@ function onTouchStart(res) {
   if (!list || !list.length) return;
   var t = list[0];
   var x = toDesignX(t.clientX), y = toDesignY(t.clientY);
+  if (complianceKind) {
+    if (ui.hitTest(x, y, ui.getComplianceDialogButtons())) complianceKind = null;
+    return;
+  }
+  if (state === 'start') {
+    var comp = ui.hitTest(x, y, ui.getComplianceButtons());
+    if (comp) {
+      complianceKind = comp.id === 'age' ? 'age' : 'privacy';
+      return;
+    }
+  }
   if (ads.isPreviewMode() && ads.isShowing()) {
     var pv = ui.hitTest(x, y, ui.getPreviewButtons());
     if (pv) ads.resolvePreview(pv.id === 'previewEnded');
@@ -529,6 +541,7 @@ function pauseForBackground(reason) {
   activeTouchId = null;
   dragX = null; dragY = null;
   autoFire = false;
+  complianceKind = null;
   // 任何界面切后台都应停止帧循环，避免后台空转与切回瞬间 dt 跳变
   stopLoop();
   if (state === 'play' || state === 'pause') {
@@ -880,6 +893,11 @@ function draw() {
   } else if (state === 'start' || state === 'pause' || state === 'over') {
     ui.drawOverlay(ctx, state, uiOpts());
   }
+  if (state === 'start') {
+    ui.drawAgeBadge(ctx);
+    ui.drawComplianceFooter(ctx);
+  }
+  if (complianceKind) ui.drawComplianceDialog(ctx, complianceKind);
   if (ads.isPreviewMode() && ads.isShowing()) ui.drawPreviewOverlay(ctx);
   ctx.restore();
 }
