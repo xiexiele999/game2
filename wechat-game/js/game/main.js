@@ -500,6 +500,14 @@ function onTouchStart(res) {
     if (activeTouchId === null || t.identifier === activeTouchId) handleButton(hit.id);
     return;
   }
+  // 榜单区域内点击 = 重新加载（隐私授权生效或网络恢复后无需退出重进）
+  if (state === 'rank') {
+    var rr = ui.RANK_RECT;
+    if (x >= rr.x && x <= rr.x + rr.w && y >= rr.y && y <= rr.y + rr.h) {
+      rank.open();
+      return;
+    }
+  }
   if (state === 'play' && activeTouchId === null) {
     activeTouchId = t.identifier;
     dragX = clampShipX(x);

@@ -37,8 +37,8 @@ function getButtons(state, opts) {
   opts = opts || {};
   if (state === 'start') {
     return [
-      { id: 'start', x: 100, y: 378, w: 280, h: 56, label: '开始寻福', style: 'gold' },
-      { id: 'rank', x: 140, y: 450, w: 200, h: 44, label: '好友排行', style: 'ghost' }
+      { id: 'start', x: 100, y: 356, w: 280, h: 54, label: '开始寻福', style: 'gold' },
+      { id: 'rank', x: 140, y: 422, w: 200, h: 42, label: '好友排行', style: 'ghost' }
     ];
   }
   if (state === 'pause') {
@@ -81,7 +81,7 @@ function getComplianceButtons() {
   var ar = ageBadge.RECT;
   return [
     { id: 'age', x: ar.x, y: ar.y, w: ar.w, h: ar.h },
-    { id: 'privacy', x: 90, y: 534, w: 300, h: 28 }
+    { id: 'privacy', x: 90, y: 504, w: 300, h: 28 }
   ];
 }
 
@@ -285,47 +285,52 @@ function drawOverlay(ctx, state, opts) {
 
     // 中央瑞羊主视觉：让画面有焦点，代替大段玩法文字
     ctx.save();
-    var halo = ctx.createRadialGradient(240, 150, 12, 240, 150, 82);
+    var halo = ctx.createRadialGradient(240, 144, 12, 240, 144, 78);
     halo.addColorStop(0, 'rgba(245,197,66,.28)');
     halo.addColorStop(0.7, 'rgba(245,197,66,.08)');
     halo.addColorStop(1, 'rgba(245,197,66,0)');
     ctx.fillStyle = halo;
     ctx.beginPath();
-    ctx.arc(240, 150, 82, 0, Math.PI * 2);
+    ctx.arc(240, 144, 78, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = 'rgba(245,197,66,.52)';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.arc(240, 150, 68, 0, Math.PI * 2);
+    ctx.arc(240, 144, 65, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.translate(240, 152);
-    ctx.scale(3.1, 3.1);
+    ctx.translate(240, 146);
+    ctx.scale(2.95, 2.95);
     sprites.drawSheep(ctx, 0, 0, 0);
     ctx.restore();
 
     var gameName = app.config.name || '瑞羊迎福';
-    text(ctx, gameName, W / 2, 268, gameName.length > 4 ? 36 : 46,
+    text(ctx, gameName, W / 2, 254, gameName.length > 4 ? 36 : 46,
       C.lightGold, 'center', TITLE_FONT, true);
-    text(ctx, '拖动走位 · 金针迎福', W / 2, 308, 15, '#fff4e0', 'center', FONT, true);
+    text(ctx, '拖动走位 · 金针迎福', W / 2, 292, 15, '#fff4e0', 'center', FONT, true);
 
     ctx.fillStyle = 'rgba(11,10,31,.72)';
     ctx.strokeStyle = 'rgba(245,197,66,.55)';
     ctx.lineWidth = 1;
-    roundRect(ctx, 152, 328, 176, 28, 14);
+    roundRect(ctx, 152, 312, 176, 26, 13);
     ctx.fill();
     ctx.stroke();
-    text(ctx, '12 种兵谱 · 不限时闯关', W / 2, 342, 13, C.lightGold, 'center', FONT, true);
+    text(ctx, '12 种兵谱 · 不限时闯关', W / 2, 325, 13, C.lightGold, 'center', FONT, true);
 
     drawButton(ctx, buttons[0]);
     drawButton(ctx, buttons[1]);
-    text(ctx, '最高 ' + opts.best + ' 分 · 第 ' + opts.bestLevel + ' 关', W / 2, 516, 14, C.lightGold);
+    text(ctx, '最高 ' + opts.best + ' 分 · 第 ' + opts.bestLevel + ' 关', W / 2, 486, 14, C.lightGold);
     ctx.strokeStyle = 'rgba(245,197,66,.55)';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(110, 534);
-    ctx.lineTo(370, 534);
+    ctx.moveTo(110, 504);
+    ctx.lineTo(370, 504);
     ctx.stroke();
-    text(ctx, '用户隐私保护指引 · 适龄提示 · 防沉迷', W / 2, 548, 12, C.lightGold, 'center', FONT, true);
+    text(ctx, '用户隐私保护指引 · 适龄提示 · 防沉迷', W / 2, 518, 12, C.lightGold, 'center', FONT, true);
+    ctx.strokeStyle = 'rgba(245,197,66,.28)';
+    ctx.beginPath();
+    ctx.moveTo(74, 536);
+    ctx.lineTo(406, 536);
+    ctx.stroke();
   } else if (state === 'pause') {
     drawPanel(ctx, 54, 182, 372, 290);
     text(ctx, '暂停中', W / 2, 234, 30, C.lightGold, 'center', FONT, true);
@@ -389,11 +394,11 @@ function drawAgeBadge(ctx) {
 function drawComplianceFooter(ctx) {
   ctx.save();
   text(ctx, '抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。',
-    W / 2, 572, 14, '#fff8ec');
+    W / 2, 556, 14, '#fff8ec');
   text(ctx, '适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。',
-    W / 2, 590, 14, '#fff8ec');
+    W / 2, 578, 14, '#fff8ec');
   text(ctx, '未成年人请在监护人指导下适度游戏，22:00–8:00 不可游玩',
-    W / 2, 608, 12, '#ffd98a');
+    W / 2, 604, 12, '#ffd98a');
   ctx.restore();
 }
 

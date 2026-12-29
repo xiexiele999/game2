@@ -15,8 +15,8 @@
     red: '#d92b2b', deepRed: '#9e1b1b', gold: '#f5c542',
     lightGold: '#ffe08a', cream: '#fff8ec', muted: '#c8b8a6', ink: '#2a1520'
   };
-  var FONT = '"KaiTi","STKaiti","Songti SC","Microsoft YaHei",serif';
-  var NUM = 'Georgia,"Times New Roman",serif';
+  var FONT = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Heiti SC",sans-serif';
+  var NUM = 'Arial,"Helvetica Neue",sans-serif';
   var W = 400, H = 440;
 
   function roundRect(x, y, w, h, r) {
@@ -38,7 +38,8 @@
   }
 
   function clear() {
-    ctx.clearRect(0, 0, shared.width || W, shared.height || H);
+    // 已按 dpr 设置变换，逻辑尺寸 W×H 即覆盖整块物理画布
+    ctx.clearRect(0, 0, W, H);
   }
 
   function drawBase(title, subtitle) {
@@ -50,8 +51,8 @@
     ctx.lineWidth = 2;
     roundRect(2, 2, W - 4, H - 4, 12);
     ctx.stroke();
-    text('✦ ' + title + ' ✦', W / 2, 40, 22, C.lightGold, 'center', true);
-    text(subtitle, W / 2, 70, 11, C.muted);
+    text('✦ ' + title + ' ✦', W / 2, 40, 24, C.lightGold, 'center', true);
+    text(subtitle, W / 2, 70, 12, C.muted);
     ctx.strokeStyle = 'rgba(245,197,66,.45)';
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -70,19 +71,20 @@
         ctx.fill();
       }
       var medal = rank === 1 ? '#ffe08a' : (rank === 2 ? '#d8dce8' : (rank === 3 ? '#e0a46c' : C.muted));
-      text(String(rank), 40, y, 13, medal, 'center', true, NUM);
+      text(String(rank), 40, y, 14, medal, 'center', true, NUM);
       var nickname = rows[i].nickname || '福友';
       if (nickname.length > 11) nickname = nickname.slice(0, 10) + '…';
-      text(nickname, 66, y, 12, C.cream, 'left');
-      text(String(rows[i].score), W - 38, y, 14, C.lightGold, 'right', true, NUM);
+      text(nickname, 66, y, 13, C.cream, 'left');
+      text(String(rows[i].score), W - 38, y, 15, C.lightGold, 'right', true, NUM);
     }
-    text('仅展示同玩好友的公开成绩', W / 2, H - 24, 10, C.muted);
+    text('仅展示同玩好友的公开成绩', W / 2, H - 24, 11, C.muted);
   }
 
-  function drawMessage(title, line1, line2) {
+  function drawMessage(title, line1, line2, line3) {
     drawBase(title, '2027 丁未羊年 · 无尽闯关接福');
-    text(line1, W / 2, 210, 13, C.cream);
-    if (line2) text(line2, W / 2, 238, 11, C.muted);
+    text(line1, W / 2, 202, 15, C.cream, 'center', true);
+    if (line2) text(line2, W / 2, 234, 12, C.muted);
+    if (line3) text(line3, W / 2, 262, 11, C.gold);
   }
 
   function parseRows(list, key) {
@@ -112,8 +114,29 @@
       if (rows.length) drawRows(rows);
       else drawMessage('好友福榜', '暂无好友成绩', '点击「开始寻福」冲击榜单');
     };
-    var onFail = function () {
-      drawMessage('好友福榜', '排行榜加载失败', '请检查网络或稍后再试');
+    var onFail = function (err) {
+      var errno = err && err.errno !== undefined ? err.errno : (err && err.errCode);
+      var msg = err && (err.errMsg || err.message) ? (err.errMsg || err.message) : '';
+      console.error('[rank] getFriendCloudStorage fail:', errno, msg);
+      // 按微信官方用户隐私保护指引的错误码精确区分：声明未生效 / 未同意授权 / 网络异常
+      if (errno === -12034 || errno === 112 || errno === 1025 || errno === 1026 ||
+          /no privacy api permission|announce your privacy usage|not declared/i.test(msg)) {
+        drawMessage('好友福榜', '隐私声明尚未生效',
+          '请在后台完成隐私保护指引，并将网络类型改为「联网」',
+          '生效后点击榜单区域即可重新加载');
+      } else if (errno === 104 || /not authorized/i.test(msg)) {
+        drawMessage('好友福榜', '需要先同意隐私授权',
+          '同意官方隐私弹窗后即可查看好友成绩',
+          '点击榜单区域重新加载');
+      } else if (/timeout|network|internet/i.test(msg)) {
+        drawMessage('好友福榜', '网络连接不稳定',
+          '请检查网络或稍后再试',
+          '点击榜单区域重新加载');
+      } else {
+        drawMessage('好友福榜', '好友成绩暂时无法加载',
+          '请稍后重试，本地最高分仍可正常记录',
+          '点击榜单区域重新加载');
+      }
     };
     try {
       if (typeof api.getFriendCloudStorage === 'function') {
@@ -136,6 +159,10 @@
     api.onMessage(function (data) {
       if (!data || data.type === 'hideRank') { clear(); return; }
       if (data.type === 'showRank') {
+        var dpr = Math.min(3, Math.max(1, Number(data.dpr) || 1));
+        // 主域已按 dpr 放大 sharedCanvas，这里同步变换保证榜单文字高清
+        if (typeof ctx.setTransform === 'function') ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        else ctx.scale(dpr, dpr);
         // 同步绘制占位，避免主域首帧 drawImage 出现黑块
         drawMessage('好友福榜', '好友成绩加载中…', '');
         loadList(data.key || 'score');

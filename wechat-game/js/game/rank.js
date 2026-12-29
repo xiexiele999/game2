@@ -10,6 +10,8 @@ var config = require('../platform/config.js');
 
 var RANK_W = 400;
 var RANK_H = 440;
+var sys = platform.getSystemInfo();
+var DPR = Math.min(3, Math.max(1, sys.pixelRatio || sys.devicePixelRatio || 1));
 
 var openCtx = null;
 var shared = null;
@@ -42,14 +44,15 @@ function uploadScore(score) {
 function open() {
   visible = true;
   if (!openCtx || !shared) return;
-  // sharedCanvas 宽高只能在主域设置；重设尺寸会清空画布，随后消息触发开放数据域重绘
-  shared.width = RANK_W;
-  shared.height = RANK_H;
+  // sharedCanvas 宽高只能在主域设置；按设备像素比放大，榜单文字与游戏主界面同样高清
+  shared.width = Math.round(RANK_W * DPR);
+  shared.height = Math.round(RANK_H * DPR);
   openCtx.postMessage({
     type: 'showRank',
     key: config.rankKey,
     width: RANK_W,
-    height: RANK_H
+    height: RANK_H,
+    dpr: DPR
   });
 }
 
