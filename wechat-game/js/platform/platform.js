@@ -44,6 +44,13 @@ function createCanvas() {
   return null;
 }
 
+function createImage() {
+  if (api && typeof api.createImage === 'function') {
+    try { return api.createImage(); } catch (e) { console.warn('[platform] createImage failed'); }
+  }
+  return null;
+}
+
 function createAudioContext() {
   var fn = api && (api.createWebAudioContext || (api.getAudioContext && name === 'douyin'));
   if (typeof fn !== 'function') return null;
@@ -232,6 +239,7 @@ module.exports = {
   getApi: getApi,
   getSystemInfo: getSystemInfo,
   createCanvas: createCanvas,
+  createImage: createImage,
   createAudioContext: createAudioContext,
   onTouchStart: onTouchStart,
   onTouchMove: onTouchMove,

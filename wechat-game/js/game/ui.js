@@ -4,6 +4,7 @@
  */
 var cfg = require('../core/config.js');
 var wp = require('../core/weapons.js');
+var ageBadge = require('../render/ageBadge.js');
 var app = require('../../app.js');
 var C = cfg.C;
 var FONT = cfg.FONT;
@@ -75,9 +76,10 @@ function getButtons(state, opts) {
 
 /** 开始界面合规入口热区：8+ 适龄提示图标与底部隐私保护指引 */
 function getComplianceButtons() {
+  var ar = ageBadge.RECT;
   return [
-    { id: 'age', x: 394, y: 70, w: 40, h: 40 },
-    { id: 'privacy', x: 110, y: 618, w: 260, h: 20 }
+    { id: 'age', x: ar.x, y: ar.y, w: ar.w, h: ar.h },
+    { id: 'privacy', x: 100, y: 620, w: 280, h: 24 }
   ];
 }
 
@@ -364,36 +366,27 @@ function drawBanner(ctx, txt, color, sub) {
   if (sub) text(ctx, sub, W / 2, H * 0.40 + 30, 13, C.cream, 'center', FONT, true);
 }
 
-/** 开始界面右上角 8+ 适龄提示图标（绿色 8+ 档） */
+/** 开始界面右上角：CADPA 官方 8+ 适龄提示标识（最小边 58 >= 屏幕短边 1/10） */
 function drawAgeBadge(ctx) {
-  ctx.save();
-  var x = 394, y = 70, w = 40, h = 40;
-  ctx.fillStyle = '#2ead47';
-  ctx.strokeStyle = '#e8fff0';
-  ctx.lineWidth = 2;
-  roundRect(ctx, x, y, w, h, 8);
-  ctx.fill();
-  ctx.stroke();
-  text(ctx, '8+', x + w / 2, y + h / 2 + 1, 18, '#ffffff', 'center', NUM_FONT, true);
-  ctx.restore();
+  ageBadge.draw(ctx);
 }
 
-/** 开始界面底部：健康游戏忠告、防沉迷提示、隐私保护指引入口 */
+/** 开始界面底部：健康游戏忠告（48字全文、提亮放大）、防沉迷提示、隐私保护指引入口 */
 function drawComplianceFooter(ctx) {
   ctx.save();
   text(ctx, '抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。',
-    W / 2, 590, 10, '#d9c6b4');
+    W / 2, 584, 12, '#fff4e0');
   text(ctx, '适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。',
-    W / 2, 604, 10, '#d9c6b4');
+    W / 2, 600, 12, '#fff4e0');
   text(ctx, '未成年人请在监护人指导下适度游戏，22:00–8:00 不可游玩',
-    W / 2, 617, 10, '#f0c878');
+    W / 2, 615, 11, '#ffd98a');
   text(ctx, '用户隐私保护指引 · 适龄提示 · 防沉迷说明',
-    W / 2, 630, 10, C.lightGold, 'center', FONT, true);
-  ctx.strokeStyle = 'rgba(245,197,66,.65)';
+    W / 2, 629, 12, C.lightGold, 'center', FONT, true);
+  ctx.strokeStyle = 'rgba(245,197,66,.75)';
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.moveTo(146, 635);
-  ctx.lineTo(334, 635);
+  ctx.moveTo(136, 637);
+  ctx.lineTo(344, 637);
   ctx.stroke();
   ctx.restore();
 }
