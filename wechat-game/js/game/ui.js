@@ -46,14 +46,21 @@ function getButtons(state, opts) {
   }
   if (state === 'over') {
     var buttons = [];
-    var y = 382;
-    if (opts.canReward && !opts.doubled) {
-      buttons.push({ id: 'reward', x: 110, y: 358, w: 260, h: 42, label: '看广告 · 分数翻倍', style: 'red' });
-      y = 410;
+    var restartY = opts.canRevive ? 390 : 356;
+    // 复活按钮位于「重新开始」上方，仅单局首次死亡且广告有填充时出现
+    if (opts.canRevive) {
+      buttons.push({ id: 'revive', x: 96, y: 334, w: 288, h: 48, label: '看广告复活', style: 'reward' });
     }
-    buttons.push({ id: 'restart', x: 120, y: y, w: 240, h: 46, label: '重新开始', style: 'gold' });
-    buttons.push({ id: 'rank', x: 82, y: y + 56, w: 150, h: 38, label: '好友排行', style: 'ghost' });
-    buttons.push({ id: 'exit', x: 248, y: y + 56, w: 150, h: 38, label: '返回主界面', style: 'ghost' });
+    buttons.push({ id: 'restart', x: 120, y: restartY, w: 240, h: 46, label: '重新开始', style: 'gold' });
+    // 有填充时显示可点按钮；已使用后显示置灰按钮；无填充且未使用时隐藏
+    if (opts.canDouble || opts.doubled) {
+      buttons.push({
+        id: 'double', x: 96, y: restartY + 56, w: 288, h: 44,
+        label: '看广告得双倍分数', style: opts.doubled ? 'disabled' : 'reward'
+      });
+    }
+    buttons.push({ id: 'rank', x: 82, y: restartY + 110, w: 150, h: 38, label: '好友排行', style: 'ghost' });
+    buttons.push({ id: 'exit', x: 248, y: restartY + 110, w: 150, h: 38, label: '返回主界面', style: 'ghost' });
     return buttons;
   }
   if (state === 'rank') {
@@ -68,6 +75,7 @@ function getButtons(state, opts) {
 function hitTest(x, y, buttons) {
   for (var i = 0; i < buttons.length; i++) {
     var b = buttons[i];
+    if (b.style === 'disabled') continue;
     if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) return b;
   }
   return null;
@@ -86,9 +94,26 @@ function drawButton(ctx, b) {
     ctx.restore();
     return;
   }
+  if (b.style === 'disabled') {
+    ctx.fillStyle = '#3b3039';
+    ctx.strokeStyle = '#6b5e68';
+    ctx.lineWidth = 1.5;
+    roundRect(ctx, b.x, b.y, b.w, b.h, 8);
+    ctx.fill();
+    ctx.stroke();
+    text(ctx, b.label, b.x + b.w / 2, b.y + b.h / 2, 14, '#9c9098', 'center', FONT, true);
+    ctx.restore();
+    return;
+  }
   var fill = C.gold, stroke = '#fff2c2', fg = C.ink, shadow = C.deepRed;
   if (b.style === 'red') { fill = C.red; stroke = C.lightGold; fg = C.cream; shadow = '#6e1018'; }
+  if (b.style === 'reward') { fill = '#e54545'; stroke = C.lightGold; fg = C.cream; shadow = '#6e1018'; }
   if (b.style === 'ghost') { fill = '#241228'; stroke = C.gold; fg = C.lightGold; shadow = '#120816'; }
+  if (b.style === 'reward') {
+    ctx.fillStyle = 'rgba(245,197,66,.24)';
+    roundRect(ctx, b.x - 4, b.y - 4, b.w + 8, b.h + 8, 11);
+    ctx.fill();
+  }
   ctx.fillStyle = shadow;
   roundRect(ctx, b.x, b.y + 5, b.w, b.h, 8);
   ctx.fill();
@@ -96,17 +121,21 @@ function drawButton(ctx, b) {
   if (b.style === 'gold') {
     g.addColorStop(0, C.lightGold);
     g.addColorStop(1, C.gold);
+  } else if (b.style === 'reward') {
+    g.addColorStop(0, '#ef5650');
+    g.addColorStop(1, '#a81f24');
   } else {
     g.addColorStop(0, fill);
     g.addColorStop(1, fill);
   }
   ctx.fillStyle = g;
   ctx.strokeStyle = stroke;
-  ctx.lineWidth = 2;
+  ctx.lineWidth = b.style === 'reward' ? 2.5 : 2;
   roundRect(ctx, b.x, b.y, b.w, b.h, 8);
   ctx.fill();
   ctx.stroke();
-  text(ctx, b.label, b.x + b.w / 2, b.y + b.h / 2, b.h > 46 ? 17 : 14, fg, 'center', FONT, true);
+  text(ctx, b.label, b.x + b.w / 2, b.y + b.h / 2,
+    b.style === 'reward' ? 16 : (b.h > 46 ? 17 : 14), fg, 'center', FONT, true);
   ctx.restore();
 }
 
@@ -270,18 +299,18 @@ function drawOverlay(ctx, state, opts) {
     for (var j = 0; j < buttons.length; j++) drawButton(ctx, buttons[j]);
   } else if (state === 'over') {
     drawPanel(ctx, 44, 100, 392, 456);
-    text(ctx, opts.overTitle, W / 2, 146, 28, C.lightGold, 'center', FONT, true);
-    text(ctx, '最终分数', W / 2, 188, 12, C.muted);
-    text(ctx, String(opts.finalScore), W / 2, 232, 44, C.lightGold, 'center', NUM_FONT, true);
+    text(ctx, opts.overTitle, W / 2, 136, 28, C.lightGold, 'center', FONT, true);
+    text(ctx, '最终分数', W / 2, 172, 12, C.muted);
+    text(ctx, String(opts.finalScore), W / 2, 212, 40, C.lightGold, 'center', NUM_FONT, true);
     text(ctx, '到达第 ' + opts.finalLvl + ' 关   ·   通过 ' + Math.max(0, opts.finalLvl - 1) + ' 关',
-      W / 2, 276, 13, C.cream);
+      W / 2, 250, 13, C.cream);
     text(ctx, '最高分 ' + opts.finalBest + '   ·   最高第 ' + opts.bestLevel + ' 关',
-      W / 2, 302, 12, C.muted);
+      W / 2, 274, 12, C.muted);
     if (opts.newRecord) {
-      text(ctx, '★ 刷新最高纪录 ★', W / 2, 328, 12, C.lightGold, 'center', FONT, true);
+      text(ctx, '★ 刷新最高纪录 ★', W / 2, 294, 12, C.lightGold, 'center', FONT, true);
     }
     if (opts.doubled) {
-      text(ctx, '★ 已看广告，分数翻倍 ★', W / 2, 348, 11, C.green, 'center', FONT, true);
+      text(ctx, '★ 已看广告，分数翻倍 ★', W / 2, 312, 11, C.green, 'center', FONT, true);
     }
     for (var k = 0; k < buttons.length; k++) drawButton(ctx, buttons[k]);
   }

@@ -37,7 +37,7 @@ var score = 0, level = 1, lives = 3, frame = 0, lastSpawn = 0, shake = 0;
 var elapsed = 0, restFrames = 0;
 var bannerT = 0, bannerTxt = '', bannerSub = '', bannerColor = C.lightGold;
 var overTitle = '福袋撞破啦', newRecord = false;
-var doubled = false, rankPrevState = 'start';
+var doubled = false, revivedUsed = false, rankPrevState = 'start';
 var best = 0, bestLevel = 1;
 
 var sheep = {
@@ -81,7 +81,8 @@ function activeWeapons() {
 function uiOpts() {
   return {
     muted: audio.isMuted(),
-    canReward: ads.canShowReward(),
+    canRevive: !revivedUsed && state === 'over' && ads.canShowReward(),
+    canDouble: !doubled && ads.canShowReward(),
     doubled: doubled,
     best: best,
     bestLevel: bestLevel,
@@ -334,7 +335,7 @@ function hurt() {
 function reset() {
   score = 0; level = 1; lives = 3; frame = 0; lastSpawn = 0; shake = 0;
   elapsed = 0; restFrames = 0; bannerT = 0; bannerTxt = ''; bannerSub = '';
-  overTitle = '福袋撞破啦'; newRecord = false; doubled = false;
+  overTitle = '福袋撞破啦'; newRecord = false; doubled = false; revivedUsed = false;
   bullets = []; ebullets = []; bags = []; particles = []; pops = []; powerups = [];
   bolts = []; blasts = []; phoenixes = [];
   boss = null; bossPending = false; lastWeapon = null; uidSeq = 0;
@@ -379,10 +380,6 @@ function gameOver(reason) {
   platform.vibrateLight();
   rank.uploadScore(score);
   platform.reportAnalytics('game_over', { score: score, level: level, reason: reason });
-  // 延时展示插屏，先让玩家看到结算页；广告未配置或频率受限时自动跳过
-  setTimeout(function () {
-    if (state === 'over') ads.showInterstitial();
-  }, 500);
 }
 
 function openRank() {
@@ -401,7 +398,9 @@ function closeRank() {
   lastTs = 0;
 }
 
+/** 完整观看「看广告得双倍分数」后：分数翻倍并同步历史最高分与排行榜 */
 function onRewardComplete() {
+  var beforeBest = best;
   score *= 2;
   doubled = true;
   if (score > best) {
@@ -409,8 +408,32 @@ function onRewardComplete() {
     platform.setStorage(cfg.STORAGE.best, best);
     app.globalData.best = best;
   }
+  if (score > beforeBest) newRecord = true;
   rank.uploadScore(score);
-  platform.reportAnalytics('reward_complete', { score: score });
+  platform.reportAnalytics('reward_double', { score: score });
+}
+
+/** 完整观看「看广告复活」后：原地续关，恢复初始状态并保留当前分数，每局仅一次 */
+function onReviveComplete() {
+  revivedUsed = true;
+  lives = 3;
+  sheep.inv = cfg.INVINCIBLE_FRAMES * 2;
+  sheep.x = W / 2;
+  sheep.y = H - cfg.SHIP_Y_OFFSET;
+  sheep.cool = 0;
+  sheep.trail = [];
+  bullets = []; ebullets = []; bags = []; powerups = [];
+  bolts = []; blasts = []; particles = []; pops = [];
+  boss = null; bossPending = false;
+  activeTouchId = null; dragX = null; dragY = null; autoFire = false;
+  pauseReason = '';
+  audio.setBossMode(false);
+  audio.resetMusic();
+  state = 'play';
+  banner('福羊复归 · 再战第 ' + level + ' 关', C.lightGold, '本局复活机会已用完');
+  platform.reportAnalytics('reward_revive', { score: score, level: level });
+  lastTs = 0;
+  startLoop();
 }
 
 function togglePause() {
@@ -436,7 +459,12 @@ function handleButton(id) {
     case 'mute': audio.toggleMute(); break;
     case 'rank': openRank(); break;
     case 'closeRank': closeRank(); break;
-    case 'reward': ads.showReward(onRewardComplete); break;
+    case 'revive':
+      if (!revivedUsed) ads.showReward(onReviveComplete);
+      break;
+    case 'double':
+      if (!doubled) ads.showReward(onRewardComplete);
+      break;
     default: break;
   }
 }
@@ -489,8 +517,8 @@ function onTouchEnd(res) {
 }
 
 function pauseForBackground(reason) {
-  // 抖音 iOS 广告播放/关闭会触发 onHide/onShow，广告期间由 ads 的回调统一接管
-  if (ads.isShowing()) return;
+  // 广告播放期间切后台：同步暂停并等待原生广告关闭后再恢复
+  if (ads.isShowing()) { ads.onBackground(); return; }
   audio.suspend();
   activeTouchId = null;
   dragX = null; dragY = null;
@@ -505,8 +533,9 @@ function pauseForBackground(reason) {
 }
 
 function resumeFromBackground() {
-  if (ads.isShowing()) return;
   app.globalData.pausedByHide = false;
+  // 广告仍在展示时维持暂停，由 onClose 统一恢复；若已在后台关闭则在此恢复
+  if (ads.onForeground()) return;
   // 无条件解除 suspend；发声与否由 audio 内部按静音状态决定，避免取消静音后无声
   audio.resume();
   if (state === 'pause') pauseReason = '';
@@ -917,9 +946,12 @@ module.exports = {
       restFrames: restFrames,
       boss: !!boss,
       bossBgm: audio.isBossMode(),
-      doubled: doubled, platform: platform.name(),
+      doubled: doubled, revivedUsed: revivedUsed, platform: platform.name(),
       rankAvailable: rank.isAvailable(),
-      canReward: ads.canShowReward(),
+      canRevive: !revivedUsed && state === 'over' && ads.canShowReward(),
+      canDouble: !doubled && ads.canShowReward(),
+      adReady: ads.canShowReward(),
+      adShowing: ads.isShowing(),
       canvasSize: [screenW, screenH], scale: scale,
       offset: [offsetX, offsetY]
     };

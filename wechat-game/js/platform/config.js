@@ -1,18 +1,16 @@
 /**
- * js/platform/config.js — 平台能力配置（广告位 / 排行榜 / 分享）
- * 上线前在此填入平台后台创建的真实广告位 ID；留空时对应功能自动降级隐藏，不会报错或误发奖励。
+ * js/platform/config.js — 平台能力配置（唯一激励视频广告位 / 排行榜 / 分享）
+ * 广告位 ID 来自微信公众平台「功能 → 流量主 → 广告管理 → 激励视频」，格式 adunit- 开头。
+ * 未填入真实 ID 时：不创建广告实例，复活与双倍分数按钮自动隐藏，游戏流程不受影响。
  */
 module.exports = {
   // 与开放数据域 open-data-context/index.js 保持一致的排行榜数据 key
   rankKey: 'score',
 
   ads: {
-    // 微信：MP 后台「流量主 → 广告管理」创建；抖音：开放平台「商业化 → 流量主 → 广告管理」创建
-    rewardUnitId: '',
-    interstitialUnitId: '',
-    // 抖音插屏限制：启动 15s 内不可展示，两次间隔 ≥30s；本作统一按 30s 节流
-    interstitialMinIntervalMs: 30000,
-    interstitialMaxPerSession: 1
+    // 将真实激励视频广告位 ID 填入此处，例如：'adunit-xxxxxxxxxxxxxxxx'
+    // 两个场景（死亡复活、双倍分数）共用这一个官方激励视频广告位
+    rewardUnitId: ''
   },
 
   share: {

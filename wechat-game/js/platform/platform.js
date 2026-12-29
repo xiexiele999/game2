@@ -149,20 +149,20 @@ function getOpenDataContext(options) {
   try { return api.getOpenDataContext(options); } catch (e) { return null; }
 }
 
-/** 激励视频广告：两端均为 createRewardedVideoAd({ adUnitId }) 单例 */
+/**
+ * 激励视频广告：微信 wx.createRewardedVideoAd / 抖音 tt.createRewardedVideoAd 均为全局单例。
+ * 仅接受 adunit- 开头的合法广告位 ID，避免无效占位串触发平台异常。
+ * 微信基础库 3.7.7+ 关闭 1004 兜底分享页，保证「无广告填充即隐藏按钮」且不出现分享诱导。
+ */
 function createRewardedVideoAd(adUnitId) {
-  if (!api || typeof api.createRewardedVideoAd !== 'function' || !adUnitId) return null;
-  try { return api.createRewardedVideoAd({ adUnitId: adUnitId }); } catch (e) {
+  if (!api || typeof api.createRewardedVideoAd !== 'function') return null;
+  if (typeof adUnitId !== 'string' || adUnitId.indexOf('adunit-') !== 0) return null;
+  try {
+    var opts = { adUnitId: adUnitId };
+    if (name === 'wechat') opts.disableFallbackSharePage = true;
+    return api.createRewardedVideoAd(opts);
+  } catch (e) {
     console.warn('[platform] createRewardedVideoAd failed:', e && e.message ? e.message : e);
-    return null;
-  }
-}
-
-/** 插屏广告：两端均为 createInterstitialAd({ adUnitId })，实例生命周期差异由 ads.js 处理 */
-function createInterstitialAd(adUnitId) {
-  if (!api || typeof api.createInterstitialAd !== 'function' || !adUnitId) return null;
-  try { return api.createInterstitialAd({ adUnitId: adUnitId }); } catch (e) {
-    console.warn('[platform] createInterstitialAd failed:', e && e.message ? e.message : e);
     return null;
   }
 }
@@ -227,7 +227,6 @@ module.exports = {
   setUserCloudStorage: setUserCloudStorage,
   getOpenDataContext: getOpenDataContext,
   createRewardedVideoAd: createRewardedVideoAd,
-  createInterstitialAd: createInterstitialAd,
   getUpdateManager: getUpdateManager,
   reportAnalytics: reportAnalytics,
   checkPrivacy: checkPrivacy

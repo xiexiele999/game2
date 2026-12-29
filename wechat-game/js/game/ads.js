@@ -1,150 +1,135 @@
 /**
- * js/game/ads.js — 激励视频 / 插屏广告接入（微信 / 抖音共用）
- * 合规约束：仅用户主动点击触发；只有 onClose 回调 res.isEnded === true 才发放激励奖励；
- * 广告位未配置或加载失败时按钮自动隐藏，不弹广告、不误发奖励。
+ * js/game/ads.js — 微信官方激励视频广告（wx.createRewardedVideoAd）
+ *
+ * 合规约束：
+ * 1. 仅「看广告复活」「看广告得双倍分数」两个用户主动点击入口，绝不自动弹窗；
+ * 2. 仅 onClose 且 res.isEnded === true（基础库 <2.1.0 时 res === undefined）才下发奖励；
+ * 3. 广告位未配置、加载失败、无填充时按钮自动隐藏，不影响正常游戏流程；
+ * 4. 切后台暂停游戏与广告，切回前台由原生广告恢复，广告关闭后统一恢复游戏。
  */
 var platform = require('../platform/platform.js');
 var config = require('../platform/config.js');
 
-var cfg = config.ads;
-var handlers = { onPause: function () {}, onResume: function () {} };
-
+var UNIT_ID = config.ads.rewardUnitId;
 var rewardAd = null;
 var rewardReady = false;
-var rewardShowing = false;
+var showing = false;
+var hidden = false;
 var pendingReward = null;
+var handlers = { onPause: function () {}, onResume: function () {} };
 
-var interstitialShowing = false;
-var lastInterstitialAt = 0;
-var interstitialCount = 0;
+function asPromise(fn) {
+  try {
+    var p = fn();
+    if (p && typeof p.then === 'function') return p;
+  } catch (e) {
+    return Promise.reject(e);
+  }
+  return Promise.resolve(false);
+}
+
+function errText(err) {
+  return err && err.errMsg ? err.errMsg : String(err);
+}
+
+/** 主动拉取/刷新广告填充状态；onLoad 回调与 Promise resolve 双路径同步状态 */
+function reload() {
+  rewardReady = false;
+  if (!rewardAd || typeof rewardAd.load !== 'function') return Promise.resolve(false);
+  return asPromise(function () { return rewardAd.load(); }).then(function () {
+    rewardReady = true;
+    return true;
+  }).catch(function (err) {
+    rewardReady = false;
+    console.warn('[ads] reward load failed:', errText(err));
+    return false;
+  });
+}
 
 function init(lifecycleHandlers) {
   if (lifecycleHandlers) handlers = lifecycleHandlers;
-  setupRewardAd();
-}
-
-function setupRewardAd() {
-  if (!cfg.rewardUnitId) return;
-  rewardAd = platform.createRewardedVideoAd(cfg.rewardUnitId);
+  if (typeof UNIT_ID !== 'string' || UNIT_ID.indexOf('adunit-') !== 0) return;
+  rewardAd = platform.createRewardedVideoAd(UNIT_ID);
   if (!rewardAd) return;
+
   if (typeof rewardAd.onLoad === 'function') {
-    rewardAd.onLoad(function () { rewardReady = true; });
+    rewardAd.onLoad(function (res) {
+      // 1004 兜底分享页不是广告填充，不显示广告按钮
+      if (res && res.useFallbackSharePage) { rewardReady = false; return; }
+      rewardReady = true;
+    });
   }
   if (typeof rewardAd.onError === 'function') {
     rewardAd.onError(function (err) {
       rewardReady = false;
-      console.warn('[ads] reward error:', err && err.errMsg ? err.errMsg : err);
+      console.warn('[ads] reward error:', errText(err));
     });
   }
   if (typeof rewardAd.onClose === 'function') {
     rewardAd.onClose(function (res) {
-      var ended = !!(res && res.isEnded);
-      rewardShowing = false;
+      // 基础库 >=2.1.0：res.isEnded === true 才算完整观看；<2.1.0：res 为 undefined 视为看完
+      var ended = res === undefined || !!(res && res.isEnded);
+      showing = false;
       var rewardFn = pendingReward;
       pendingReward = null;
       if (ended && typeof rewardFn === 'function') {
         try { rewardFn(); } catch (e) { console.error('[ads] reward callback error:', e); }
       }
-      handlers.onResume();
+      // 关闭后微信会自动拉取下一条，这里显式刷新填充状态，确保按钮与真实库存一致
+      reload();
+      if (!hidden) handlers.onResume();
     });
   }
-  // 两端首次创建都不会自动加载，必须显式 load()
-  if (typeof rewardAd.load === 'function') {
-    try {
-      var p = rewardAd.load();
-      if (p && typeof p.catch === 'function') p.catch(function (err) {
-        rewardReady = false;
-        console.warn('[ads] reward load failed:', err && err.errMsg ? err.errMsg : err);
-      });
-    } catch (e) { rewardReady = false; }
-  }
+  // 微信创建后自动拉取一次，抖音需显式 load；自动拉取成功时 load() 直接 resolve
+  reload();
 }
 
+/** 按钮是否展示的唯一依据：广告实例存在且已确认有填充、当前未在播放 */
 function canShowReward() {
-  return !rewardShowing && !!rewardAd && rewardReady;
+  return !showing && !!rewardAd && rewardReady;
 }
 
-/** 用户主动点击后调用；onComplete 仅在完整观看后执行 */
+/** 仅由用户点击按钮调用；onComplete 仅在完整观看后执行 */
 function showReward(onComplete) {
   if (!canShowReward()) return false;
-  rewardShowing = true;
+  showing = true;
   pendingReward = typeof onComplete === 'function' ? onComplete : null;
   handlers.onPause();
-  var p;
-  try { p = rewardAd.show(); } catch (e) { p = Promise.reject(e); }
-  if (!p || typeof p.catch !== 'function') return true;
-  p.catch(function () {
-    if (typeof rewardAd.load !== 'function') {
-      rewardShowing = false;
+  asPromise(function () { return rewardAd.show(); }).catch(function (err) {
+    console.warn('[ads] reward show failed, retry after load:', errText(err));
+    return reload().then(function () {
+      if (!rewardReady) throw new Error('reward no fill');
+      return rewardAd.show();
+    }).catch(function (e) {
+      rewardReady = false;
+      showing = false;
       pendingReward = null;
-      handlers.onResume();
-      return;
-    }
-    return rewardAd.load().then(function () { return rewardAd.show(); }).catch(function (err) {
-      rewardShowing = false;
-      pendingReward = null;
-      handlers.onResume();
-      console.warn('[ads] reward show failed:', err && err.errMsg ? err.errMsg : err);
+      if (!hidden) handlers.onResume();
+      console.warn('[ads] reward show failed:', errText(e));
     });
   });
   return true;
 }
 
-function canShowInterstitial() {
-  if (!cfg.interstitialUnitId || interstitialShowing) return false;
-  if (interstitialCount >= (cfg.interstitialMaxPerSession || 1)) return false;
-  return Date.now() - lastInterstitialAt >= (cfg.interstitialMinIntervalMs || 30000);
+/** 切后台：广告展示中则维持暂停状态，原生广告由系统暂停 */
+function onBackground() {
+  hidden = true;
+  if (showing) handlers.onPause();
 }
 
-/**
- * 仅允许在结算页等非对局中调用。
- * 微信与抖音的插屏实例均在展示一次后失效，因此统一「每次新建实例 → load → show」，
- * 避开两端实例复用行为差异。
- */
-function showInterstitial() {
-  if (!canShowInterstitial()) return false;
-  var ad = platform.createInterstitialAd(cfg.interstitialUnitId);
-  if (!ad || typeof ad.load !== 'function' || typeof ad.show !== 'function') return false;
-  interstitialShowing = true;
-  lastInterstitialAt = Date.now();
-  interstitialCount++;
-  handlers.onPause();
-  var done = false;
-  function finish() {
-    if (done) return;
-    done = true;
-    interstitialShowing = false;
-    handlers.onResume();
-  }
-  if (typeof ad.onClose === 'function') {
-    ad.onClose(function () {
-      finish();
-      if (typeof ad.destroy === 'function') { try { ad.destroy(); } catch (e) {} }
-    });
-  }
-  if (typeof ad.onError === 'function') {
-    ad.onError(function (err) {
-      finish();
-      console.warn('[ads] interstitial error:', err && err.errMsg ? err.errMsg : err);
-    });
-  }
-  var p;
-  try { p = ad.load(); } catch (e) { p = Promise.reject(e); }
-  if (!p || typeof p.then !== 'function') { finish(); return false; }
-  p.then(function () { return ad.show(); }).catch(function (err) {
-    finish();
-    console.warn('[ads] interstitial show failed:', err && err.errMsg ? err.errMsg : err);
-  });
-  return true;
+/** 切回前台：清除后台标记，返回广告是否仍在展示（是则维持暂停，等 onClose 后恢复） */
+function onForeground() {
+  hidden = false;
+  return showing;
 }
 
-function isShowing() { return rewardShowing || interstitialShowing; }
+function isShowing() { return showing; }
 
 module.exports = {
   init: init,
   canShowReward: canShowReward,
   showReward: showReward,
-  canShowInterstitial: canShowInterstitial,
-  showInterstitial: showInterstitial,
-  isShowing: isShowing
+  isShowing: isShowing,
+  onBackground: onBackground,
+  onForeground: onForeground
 };
