@@ -18,8 +18,10 @@ module.exports = {
     debugPreview: false
   },
 
+  // 分享卡片标题统一取 app.json / app.js 的游戏名称，确保与微信后台注册名称完全一致；
+  // 不附加副标题，以避免分享卡片与正式名称不一致被判违规。
   share: {
-    title: '瑞羊迎福 · 2027 丁未羊年无尽闯关接福',
+    title: '',
     query: ''
   }
 };

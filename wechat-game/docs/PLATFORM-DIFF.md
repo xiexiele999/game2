@@ -85,3 +85,10 @@
 - 抖音激励视频广告：https://developer.open-douyin.com/docs/resource/zh-CN/mini-game/develop/open-capacity/ads/tt-create-rewarded-video-ad/
 - 抖音插屏广告：https://developer.open-douyin.com/m/docs/resource/zh-CN/mini-game/develop/api/javascript-api/ads/tt-create-interstitial-ad
 - 抖音代码包/分包：https://developer.open-douyin.com/m/docs/resource/zh-CN/mini-game/develop/guide/basic-function/subpackages/introduction
+
+## 9. 正式发布规范（1.0.0 提审版）
+
+- 游戏名称单一来源为 `app.json` 的 `name`（`app.js` 默认配置同步），游戏内 HUD、开始界面与 `wx.onShareAppMessage` 分享卡片标题均读取该字段，**必须与微信公众平台后台注册名称完全一致**；分享卡片不加副标题。
+- `game.json` 为微信小游戏官方配置文件（仅含合法字段）；`app.json` 为项目自定义配置，与 `app.js` 配套使用。
+- `project.config.json` 上传设置：`libVersion 3.18.3`（≥3.7.7 以启用 `disableFallbackSharePage`）、`urlCheck: true`、`uploadWithSourceMap: false`，`packOptions.ignore` 排除 `docs` 与 `project.private.config.json`，正式主包约 139.5 KB。
+- 上线前须在公众平台完成：微信认证、类目「游戏 → 休闲游戏」、适龄提示、用户隐私保护指引（声明本地存储与好友排行榜）、小游戏备案 / 小程序 ICP 备案；广告位 ID 需在流量主开通后填入 `js/platform/config.js`。

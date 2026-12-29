@@ -151,6 +151,25 @@ function share(options) {
   return invoke('shareAppMessage', options || {});
 }
 
+/**
+ * 注册被动转发卡片：标题与 app.json 中的正式游戏名称保持一致，
+ * 不使用带副标题的自定义文案，避免与微信后台注册名称不一致。
+ */
+function registerShare(title) {
+  if (!api || typeof api.onShareAppMessage !== 'function') return false;
+  var payload = { title: typeof title === 'string' && title ? title : (app.config && app.config.name) || '' };
+  try {
+    api.onShareAppMessage(function () { return payload; });
+    if (typeof api.showShareMenu === 'function') {
+      try { api.showShareMenu({ withShareTicket: false }); } catch (e) {}
+    }
+    return true;
+  } catch (e) {
+    console.warn('[platform] registerShare failed:', e && e.message ? e.message : e);
+    return false;
+  }
+}
+
 /** 用户托管数据（排行榜数据源）：两端均为 KVDataList */
 function setUserCloudStorage(options) {
   return invoke('setUserCloudStorage', options || {});
@@ -238,6 +257,7 @@ module.exports = {
   vibrateLight: vibrateLight,
   login: login,
   share: share,
+  registerShare: registerShare,
   setUserCloudStorage: setUserCloudStorage,
   getOpenDataContext: getOpenDataContext,
   createRewardedVideoAd: createRewardedVideoAd,

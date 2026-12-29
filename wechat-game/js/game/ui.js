@@ -4,6 +4,7 @@
  */
 var cfg = require('../core/config.js');
 var wp = require('../core/weapons.js');
+var app = require('../../app.js');
 var C = cfg.C;
 var FONT = cfg.FONT;
 var NUM_FONT = cfg.NUM_FONT;
@@ -144,7 +145,7 @@ function drawHUD(ctx, data) {
   text(ctx, String(data.score), 14, 40, 18, C.lightGold, 'left', NUM_FONT, true);
   text(ctx, '不限时 · 闯关', 14, 60, 10, C.jade, 'left');
 
-  text(ctx, '瑞羊', W / 2, 18, 10, C.gold);
+  text(ctx, app.config.name || '瑞羊迎福', W / 2, 18, 10, C.gold);
   text(ctx, data.lives > 0 ? new Array(data.lives + 1).join('♥') : '-', W / 2, 40, 16, '#ff6b7a');
 
   text(ctx, '最高', W - 14, 18, 10, C.gold, 'right');
@@ -264,8 +265,13 @@ function drawOverlay(ctx, state, opts) {
   if (state === 'start') {
     drawPanel(ctx, 34, 58, 412, 524);
     text(ctx, '✦ 2027 丁未羊年 · 国潮无尽闯关 ✦', W / 2, 96, 11, C.gold);
-    text(ctx, '瑞羊', W / 2 - 3, 146, 42, C.lightGold, 'center', FONT, true);
-    text(ctx, '迎福', W / 2 - 3, 196, 42, C.lightGold, 'center', FONT, true);
+    var gameName = app.config.name || '瑞羊迎福';
+    if (gameName.length === 4) {
+      text(ctx, gameName.slice(0, 2), W / 2 - 3, 146, 42, C.lightGold, 'center', FONT, true);
+      text(ctx, gameName.slice(2), W / 2 - 3, 196, 42, C.lightGold, 'center', FONT, true);
+    } else {
+      text(ctx, gameName, W / 2, 166, gameName.length > 6 ? 28 : 34, C.lightGold, 'center', FONT, true);
+    }
     text(ctx, '吉羊踏云，福袋天降 —— 不限时闯关接福', W / 2, 228, 12, C.muted);
 
     ctx.fillStyle = 'rgba(11,10,31,.68)';

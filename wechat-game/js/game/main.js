@@ -3,6 +3,7 @@
  * 职责：画布与视口适配、触摸输入分发、状态机、主循环、碰撞与计分、生命周期挂钩
  */
 var platform = require('../platform/platform.js');
+var pconf = require('../platform/config.js');
 var app = require('../../app.js');
 var cfg = require('../core/config.js');
 var wp = require('../core/weapons.js');
@@ -916,6 +917,8 @@ function start() {
   bg.init();
   rank.init(best);
   ads.init({ onPause: pauseForAd, onResume: resumeForAd });
+  // 分享卡片标题统一使用正式游戏名称（与微信后台注册名一致）
+  platform.registerShare(pconf.share && pconf.share.title ? pconf.share.title : app.config.name);
   platform.checkPrivacy(function () {}, function (res) {
     console.warn('[game] privacy authorize declined:', res && res.errMsg ? res.errMsg : res);
   });

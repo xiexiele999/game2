@@ -5,7 +5,7 @@
  */
 var DEFAULT_CONFIG = {
   name: '瑞羊迎福',
-  version: '1.1.0',
+  version: '1.0.0',
   designWidth: 480,
   designHeight: 640,
   storageKeys: {
