@@ -16,7 +16,7 @@ var bossStep = 0;
 var bossIntensity = 0;
 var PENTA = [130.81, 146.83, 164.81, 196.00, 220.00, 261.63]; // C 宫五声音阶（低音区）
 
-// 福袋王专属战斗 BGM：D 羽调式 16 步主题，半音张力音收束回主音，国潮大片压迫感
+// 福袋王专属国潮 BGM：D 羽调式 16 步主题，半音张力音收束回主音，吉庆热烈
 var BOSS_LEAD = [
   293.66, 0, 349.23, 392.00, 440.00, 0, 523.25, 440.00,
   392.00, 0, 349.23, 311.13, 293.66, 0, 440.00, 587.33
@@ -304,7 +304,7 @@ var sfx = {
     noise(a, { at: t, dur: 0.06, vol: 0.05, filter: 'bandpass', ff0: 1900, q: 1.4, wet: 0.18 });
   },
 
-  // 福袋炸裂：大片级低频轰鸣 + 双段爆裂 + 金属碎片尾音
+  // 福袋点化：低频回响 + 双段清脆喜音 + 金属余韵
   boom: function () {
     var a = ready(); if (!a) return;
     var t = a.currentTime || 0;
@@ -352,7 +352,7 @@ var sfx = {
     tone(a, { at: t + 0.30, f0: 65.41, dur: 1.25, vol: 0.11, type: 'sine', attack: 0.02, wet: 0.25 });
   },
 
-  // 福袋王登场：双定音鼓 + 张力不协和铜管 + 低频轰鸣
+  // 福袋王携福登场：双定音鼓 + 张力铜管 + 低频回响
   boss: function () {
     var a = ready(); if (!a) return;
     var t = a.currentTime || 0;
@@ -376,7 +376,7 @@ var sfx = {
   }
 };
 
-/** 福袋王专属战斗 BGM：16 步战鼓 + 铜管齐奏 + D 羽国风主题，血量过半后升级配器 */
+/** 福袋王专属国潮 BGM：16 步鼓点 + 铜管齐奏 + D 羽国风主题，过半后升级配器 */
 function updateBossMusic(a) {
   bossStep++;
   var s = bossStep % 16;

@@ -7,11 +7,11 @@ var WEAPONS = [
   { id: 'triple',  ch: '三', name: '三向散射', color: '#5cff9b', unlock: 1,  desc: '扇形多道金针' },
   { id: 'shield',  ch: '盾', name: '护体金光', color: '#3ce6ff', unlock: 1,  desc: '护盾抵挡伤害' },
   { id: 'pierce',  ch: '穿', name: '穿云金针', color: '#ffb86c', unlock: 2,  desc: '金针穿透福袋' },
-  { id: 'heavy',   ch: '重', name: '镇福重锤', color: '#ff6b7a', unlock: 3,  desc: '重锤高伤破袋' },
+  { id: 'heavy',   ch: '重', name: '镇福重锤', color: '#ff6b7a', unlock: 3,  desc: '重锤镇福，福气加倍' },
   { id: 'thunder', ch: '雷', name: '九霄落雷', color: '#c79bff', unlock: 4,  desc: '天雷自动劈击' },
   { id: 'wing',    ch: '翼', name: '祥云副炮', color: '#7cf6ff', unlock: 5,  desc: '双翼协同射击' },
   { id: 'homing',  ch: '引', name: '灵犀追踪', color: '#ffd166', unlock: 6,  desc: '金针自动追击' },
-  { id: 'orb',     ch: '轮', name: '乾坤法轮', color: '#ff9f43', unlock: 7,  desc: '法轮护身绞杀' },
+  { id: 'orb',     ch: '轮', name: '乾坤法轮', color: '#ff9f43', unlock: 7,  desc: '法轮护身纳福' },
   { id: 'boom',    ch: '爆', name: '爆竹连爆', color: '#ff7b54', unlock: 8,  desc: '命中范围爆裂' },
   { id: 'frost',   ch: '缓', name: '冰封玉符', color: '#9be7ff', unlock: 9,  desc: '福袋福珠减速' },
   { id: 'phoenix', ch: '凰', name: '火凤九霄', color: '#ff4d6d', unlock: 10, desc: '火凤贯穿火羽' }

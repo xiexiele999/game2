@@ -39,7 +39,7 @@ var pauseReason = '';
 var score = 0, level = 1, lives = 3, frame = 0, lastSpawn = 0, shake = 0;
 var elapsed = 0, restFrames = 0;
 var bannerT = 0, bannerTxt = '', bannerSub = '', bannerColor = C.lightGold;
-var overTitle = '福袋撞破啦', newRecord = false;
+var overTitle = '福气盈门，本轮收官', newRecord = false;
 var complianceKind = null;
 var doubled = false, revivedUsed = false, rankPrevState = 'start';
 var best = 0, bestLevel = 1;
@@ -235,7 +235,7 @@ function spawnBoss() {
     isBoss: true, uid: ++uidSeq
   };
   bossPending = false;
-  banner('福袋王来袭', C.gold);
+  banner('福袋王携福登场', C.gold);
   audio.sfx.boss();
   audio.setBossMode(true);
   audio.setBossIntensity(0);
@@ -287,7 +287,7 @@ function onLevelClear(cleared) {
   platform.vibrateLight();
   var newWs = wp.unlocksAt(level);
   var sub = bossPending
-    ? '第 ' + level + ' 关 · 福袋王来袭！'
+    ? '第 ' + level + ' 关 · 福袋王携福登场！'
     : '下一关：' + cfg.levelName(level) + ' · 回复 1 颗心';
   if (newWs.length) {
     var names = [];
@@ -339,7 +339,7 @@ function hurt() {
 function reset() {
   score = 0; level = 1; lives = 3; frame = 0; lastSpawn = 0; shake = 0;
   elapsed = 0; restFrames = 0; bannerT = 0; bannerTxt = ''; bannerSub = '';
-  overTitle = '福袋撞破啦'; newRecord = false; doubled = false; revivedUsed = false;
+  overTitle = '福气盈门，本轮收官'; newRecord = false; doubled = false; revivedUsed = false;
   bullets = []; ebullets = []; bags = []; particles = []; pops = []; powerups = [];
   bolts = []; blasts = []; phoenixes = [];
   boss = null; bossPending = false; lastWeapon = null; uidSeq = 0;
@@ -380,7 +380,7 @@ function gameOver(reason) {
     platform.setStorage(cfg.STORAGE.best, best);
     app.globalData.best = best;
   }
-  overTitle = '福袋撞破啦';
+  overTitle = '福气盈门，本轮收官';
   platform.vibrateLight();
   rank.uploadScore(score);
   platform.reportAnalytics('game_over', { score: score, level: level, reason: reason });
@@ -765,7 +765,7 @@ function update(dt) {
     if (circRect(boss, sheep)) hurt();
   }
 
-  // 乾坤法轮：护身绞杀福袋并弹碎福珠
+  // 乾坤法轮：护身点化福袋并迎取福珠
   var olv = wlv('orb');
   if (olv > 0) {
     for (var oi = 0; oi < olv; oi++) {

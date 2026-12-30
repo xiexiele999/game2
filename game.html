@@ -9,7 +9,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
 <title>瑞羊迎福 · 2027 丁未羊年无尽闯关</title>
-<meta name="description" content="国潮风格 Canvas 小游戏：2027 羊年操控瑞羊发射金针击破福袋，不限时逐级闯关。" />
+<meta name="description" content="国潮风格 Canvas 小游戏：2027 羊年操控瑞羊以金针点化福袋，不限时逐级闯关。" />
 <style>
   :root{
     --bg:#0b0a1f; --bg2:#1c1233;
@@ -169,9 +169,9 @@
       <div class="howto">
         <div><b>■ 移动：</b>↑↓←→ 或 WASD / 鼠标、触屏拖动，上下左右自由移动</div>
         <div><b>■ 发射：</b>空格键 / 点击屏幕射出金针</div>
-        <div><b>■ 过关：</b>击破<b>红色福袋</b>攒够目标分数，难度逐级提升</div>
+        <div><b>■ 过关：</b>点化<b>红色福袋</b>攒够目标分数，难度逐级提升</div>
         <div><b>■ 兵谱：</b>接金符得武技，重复拾取升至 <b>3 阶</b>；逐关解锁更强兵谱</div>
-        <div><b>■ 规则：</b>每 5 关福袋王来袭，过关回 1 颗心；3 颗心用尽结束</div>
+        <div><b>■ 规则：</b>每 5 关福袋王携福登场，过关回 1 颗心；3 颗心用尽结束</div>
       </div>
       <div class="pwr-legend" id="pwrLegend"></div>
       <button id="startBtn">开始寻福</button>
@@ -195,7 +195,7 @@
 
   <div class="overlay hidden" id="overScreen">
     <div class="panel">
-      <div class="big" id="overTitle">福袋撞破啦</div>
+      <div class="big" id="overTitle">福气盈门，本轮收官</div>
       <div class="stat">最终分数</div>
       <div class="num score-big" id="finalScore">0</div>
       <div class="row">
@@ -234,11 +234,11 @@
     {id:'triple',  ch:'三', name:'三向散射', color:'#5cff9b', unlock:1,  desc:'扇形多道金针'},
     {id:'shield',  ch:'盾', name:'护体金光', color:'#3ce6ff', unlock:1,  desc:'护盾抵挡伤害'},
     {id:'pierce',  ch:'穿', name:'穿云金针', color:'#ffb86c', unlock:2,  desc:'金针穿透福袋'},
-    {id:'heavy',   ch:'重', name:'镇福重锤', color:'#ff6b7a', unlock:3,  desc:'重锤高伤破袋'},
+    {id:'heavy',   ch:'重', name:'镇福重锤', color:'#ff6b7a', unlock:3,  desc:'重锤镇福，福气加倍'},
     {id:'thunder', ch:'雷', name:'九霄落雷', color:'#c79bff', unlock:4,  desc:'天雷自动劈击'},
     {id:'wing',    ch:'翼', name:'祥云副炮', color:'#7cf6ff', unlock:5,  desc:'双翼协同射击'},
     {id:'homing',  ch:'引', name:'灵犀追踪', color:'#ffd166', unlock:6,  desc:'金针自动追击'},
-    {id:'orb',     ch:'轮', name:'乾坤法轮', color:'#ff9f43', unlock:7,  desc:'法轮护身绞杀'},
+    {id:'orb',     ch:'轮', name:'乾坤法轮', color:'#ff9f43', unlock:7,  desc:'法轮护身纳福'},
     {id:'boom',    ch:'爆', name:'爆竹连爆', color:'#ff7b54', unlock:8,  desc:'命中范围爆裂'},
     {id:'frost',   ch:'缓', name:'冰封玉符', color:'#9be7ff', unlock:9,  desc:'福袋福珠减速'},
     {id:'phoenix', ch:'凰', name:'火凤九霄', color:'#ff4d6d', unlock:10, desc:'火凤贯穿火羽'}
@@ -277,7 +277,7 @@
   let actx=null, muted=false, bus=null, noiseBuf=null, musicFrame=0;
   let bossMode=false, bossStep=0, bossIntensity=0;
   const PENTA=[130.81,146.83,164.81,196.00,220.00,261.63]; // C 宫五声音阶（低音区）
-  // 福袋王专属战斗 BGM：D 羽调式 16 步主题，半音张力音收束回主音，国潮大片压迫感
+  // 福袋王专属国潮 BGM：D 羽调式 16 步主题，半音张力音收束回主音，吉庆热烈
   const BOSS_LEAD=[293.66,0,349.23,392.00,440.00,0,523.25,440.00,392.00,0,349.23,311.13,293.66,0,440.00,587.33];
   const BOSS_BASS=[73.42,65.41,58.27,55.00]; // D2 / C2 / Bb1 / A1
   const BOSS_CHORDS=[[146.83,220.00,293.66],[130.81,196.00,261.63],[116.54,174.61,233.08],[110.00,164.81,220.00]];
@@ -1479,7 +1479,7 @@
   function spawnBoss(){
     const hp=30+level*7+Math.floor(level*level*.5);
     boss={x:W/2,y:-90,r:58,hp:hp,maxhp:hp,sp:1.4,dir:1,t:0,cool:60,entering:true,isBoss:true,uid:++uidSeq};
-    bossPending=false; banner('福袋王来袭','#f5c542'); sfx.boss();
+    bossPending=false; banner('福袋王携福登场','#f5c542'); sfx.boss();
     setBossMode(true); setBossIntensity(0);
   }
   function burst(x,y,color,n,spread){ for(let i=0;i<n;i++){ const a=Math.random()*Math.PI*2, s=Math.random()*spread+1; particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:1,color}); } }
@@ -1526,7 +1526,7 @@
     lives = Math.min(3, lives+1);
     sfx.level();
     const newWs = WEAPONS.filter(w => w.unlock === level).map(w => w.ch+'·'+w.name);
-    let sub = bossPending ? ('第 '+level+' 关 · 福袋王来袭！') : ('下一关：'+levelName(level)+' · 回复 1 颗心');
+    let sub = bossPending ? ('第 '+level+' 关 · 福袋王携福登场！') : ('下一关：'+levelName(level)+' · 回复 1 颗心');
     if(newWs.length) sub += ' ｜ ✦ 解锁新兵谱：'+newWs.join('、');
     banner('第 '+cleared+' 关通过','#5cff9b',sub);
     if(level>bestLevel){ bestLevel=level; save('ruiYangYingFuBestLevel',bestLevel); }
@@ -1558,7 +1558,7 @@
   function gameOver(){
     state='over'; setBossMode(false); sfx.end();
     const rec=score>best; if(rec){ best=score; save('ruiYangYingFuBest',best); }
-    document.getElementById('overTitle').textContent='福袋撞破啦';
+    document.getElementById('overTitle').textContent='福气盈门，本轮收官';
     document.getElementById('finalScore').textContent=score;
     document.getElementById('finalLvl').textContent=level;
     document.getElementById('finalPassed').textContent=Math.max(0,level-1);
@@ -1718,7 +1718,7 @@
     }
     bullets=bullets.filter(bl=>!bl.dead);
     if(boss){ boss.t++; setBossIntensity(1-boss.hp/boss.maxhp); if(boss.entering){ boss.y+=2; if(boss.y>=110){ boss.y=110; boss.entering=false; } } else { boss.x+=boss.sp*boss.dir; if(boss.x<boss.r||boss.x>W-boss.r) boss.dir*=-1; if(--boss.cool<=0){ boss.cool=Math.max(28,70-level*2); const ang=Math.atan2(sheep.y-boss.y,sheep.x-boss.x); for(let k=-1;k<=1;k++){ const a=ang+k*.28; ebullets.push({x:boss.x,y:boss.y+boss.r,vx:Math.cos(a)*3.4,vy:Math.sin(a)*3.4,r:6}); } sfx.shoot(); } } if(circRect(boss,sheep)) hurt(); }
-    // 乾坤法轮：护身绞杀福袋并弹碎福珠
+    // 乾坤法轮：护身点化福袋并迎取福珠
     const olv=wlv('orb');
     if(olv>0){
       for(let i=0;i<olv;i++){
