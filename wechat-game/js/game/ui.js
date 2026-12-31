@@ -412,7 +412,7 @@ function drawComplianceDialog(ctx, kind) {
 
   if (isAge) {
     // 与开始界面完全一致的 CADPA 官方 8+ 标识（禁止使用简化绿块，避免标记不准确）
-    ageBadge.draw(ctx, 195, 122, 90, 115);
+    ageBadge.draw(ctx, 195, 118, 86, 110);
     // 内容描述与监护提示逐字对齐 MP 后台适龄提示说明页，避免审核判为不一致
     var ageLines = [
       ['游戏类型：', '休闲游戏'],
@@ -427,16 +427,24 @@ function drawComplianceDialog(ctx, kind) {
       ['', '可选观看激励视频广告，无内购']
     ];
     for (var i = 0; i < ageLines.length; i++) {
-      var ay = 252 + i * 22;
+      var ay = 246 + i * 21;
       if (ageLines[i][0]) text(ctx, ageLines[i][0], 52, ay, 12, C.lightGold, 'left', FONT, true);
       text(ctx, ageLines[i][1], 124, ay, 12, C.cream, 'left');
     }
-    // 《健康游戏忠告》48 字标准全文：14px 与启动页同字号，保证备案截图清晰可读
-    text(ctx, '《健康游戏忠告》', W / 2, 470, 12, C.lightGold, 'center', FONT, true);
+    // 金色细分隔线 + 标题优先的层级：14px 标题、12px 正文，与说明区字号统一
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,224,138,.35)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(56, 452);
+    ctx.lineTo(424, 452);
+    ctx.stroke();
+    ctx.restore();
+    text(ctx, '《健康游戏忠告》', W / 2, 470, 14, C.lightGold, 'center', FONT, true);
     text(ctx, '抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。',
-      W / 2, 492, 14, '#fff8ec');
+      W / 2, 492, 12, C.cream);
     text(ctx, '适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。',
-      W / 2, 514, 14, '#fff8ec');
+      W / 2, 512, 12, C.cream);
   } else {
     var privLines = [
       ['收集信息：', '仅本机最高分、关卡进度'],
