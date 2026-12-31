@@ -1,1 +1,25 @@
-LyoqCiAqIGpzL3BsYXRmb3JtL2NvbmZpZy5qcyDigJQg5bmz5Y+w6IO95Yqb6YWN572u77yI5ZSv5LiA5r+A5Yqx6KeG6aKR5bm/5ZGK5L2NIC8g5YiG5Lqr77yJCiAqIOW5v+WRiuS9jSBJRCDmnaXoh6rlvq7kv6HlhazkvJflubPlj7DjgIzlip/og70g4oaSIOa1gemHj+S4uyDihpIg5bm/5ZGK566h55CGIOKGkiDmv4DlirHop4bpopHjgI3vvIzmoLzlvI8gYWR1bml0LSDlvIDlpLTjgIIKICog5pyq5aGr5YWl55yf5a6eIElEIOaXtu+8muS4jeWIm+W7uuW5v+WRiuWunuS+i++8jOWkjea0u+S4juWPjOWAjeWIhuaVsOaMiemSruiHquWKqOmakOiXj++8jOa4uOaIj+a1geeoi+S4jeWPl+W9seWTjeOAggogKiDljZXmnLrmqKHlvI/vvJrmiJDnu6nku4XlrZjmnKzmnLrvvIzkuI3osIPnlKjkupHnq6/miZjnrqHkuI7lpb3lj4vlhbPns7vpk77og73lipvjgIIKICovCm1vZHVsZS5leHBvcnRzID0gewogIGFkczogewogICAgLy8g5bCG55yf5a6e5r+A5Yqx6KeG6aKR5bm/5ZGK5L2NIElEIOWhq+WFpeatpOWkhO+8jOS+i+Wmgu+8midhZHVuaXQteHh4eHh4eHh4eHh4eHh4eCcKICAgIC8vIOS4pOS4quWcuuaZr++8iOatu+S6oeWkjea0u+OAgeWPjOWAjeWIhuaVsO+8ieWFseeUqOi/meS4gOS4quWumOaWuea/gOWKseinhumikeW5v+WRiuS9jQogICAgcmV3YXJkVW5pdElkOiAnJywKICAgIC8vIOacrOWcsOiBlOiwg+mihOiniOW8gOWFs++8mum7mOiupCBmYWxzZe+8m+S7heWcqOmcgOimgeacrOWcsOmqjOivgeWlluWKsea1geeoi+aXtuS4tOaXtuaUueS4uiB0cnVl44CCCiAgICAvLyDkuLogdHJ1ZSDkuJTmnKrphY3nva7nnJ/lrp7lub/lkYrkvY0gSUTjgIHpnZ7mraPlvI/niYjvvIhlbnZWZXJzaW9uICE9PSAncmVsZWFzZSfvvInml7bvvIwKICAgIC8vIOe7k+eul+mhteaYvuekuuOAjOeci+W5v+WRiuWkjea0u+OAjeOAjOeci+W5v+WRiuW+l+WPjOWAjeWIhuaVsOOAje+8jOeCueWHu+W8ueWHuuacrOWcsOaooeaLn+Wxgu+8jOS4jeiwg+eUqOW5v+WRiuaOpeWPo+OAggogICAgLy8g5q2j5byP54mI5aeL57uI5b+955Wl5q2k5byA5YWz77yb5aGr5YWl55yf5a6eIGFkdW5pdC0gSUQg5ZCO55yf5a6e5bm/5ZGK5LyY5YWI55Sf5pWI44CCCiAgICBkZWJ1Z1ByZXZpZXc6IGZhbHNlCiAgfSwKCiAgLy8g5YiG5Lqr5Y2h54mH5qCH6aKY57uf5LiA5Y+WIGFwcC5qc29uIC8gYXBwLmpzIOeahOa4uOaIj+WQjeensO+8jOehruS/neS4juW+ruS/oeWQjuWPsOazqOWGjOWQjeensOWujOWFqOS4gOiHtO+8mwogIC8vIOS4jemZhOWKoOWJr+agh+mimO+8jOS7pemBv+WFjeWIhuS6q+WNoeeJh+S4juato+W8j+WQjeensOS4jeS4gOiHtOiiq+WIpOi/neinhOOAggogIHNoYXJlOiB7CiAgICB0aXRsZTogJycsCiAgICBxdWVyeTogJycKICB9Cn07Cg==
+/**
+ * js/platform/config.js — 平台能力配置（唯一激励视频广告位 / 分享）
+ * 广告位 ID 来自微信公众平台「功能 → 流量主 → 广告管理 → 激励视频」，格式 adunit- 开头。
+ * 未填入真实 ID 时：不创建广告实例，复活与双倍分数按钮自动隐藏，游戏流程不受影响。
+ * 单机模式：成绩仅存本机，不调用云端托管与好友关系链能力。
+ */
+module.exports = {
+  ads: {
+    // 将真实激励视频广告位 ID 填入此处，例如：'adunit-xxxxxxxxxxxxxxxx'
+    // 两个场景（死亡复活、双倍分数）共用这一个官方激励视频广告位
+    rewardUnitId: '',
+    // 本地联调预览开关：默认 false；仅在需要本地验证奖励流程时临时改为 true。
+    // 为 true 且未配置真实广告位 ID、非正式版（envVersion !== 'release'）时，
+    // 结算页显示「看广告复活」「看广告得双倍分数」，点击弹出本地模拟层，不调用广告接口。
+    // 正式版始终忽略此开关；填入真实 adunit- ID 后真实广告优先生效。
+    debugPreview: false
+  },
+
+  // 分享卡片标题统一取 app.json / app.js 的游戏名称，确保与微信后台注册名称完全一致；
+  // 不附加副标题，以避免分享卡片与正式名称不一致被判违规。
+  share: {
+    title: '',
+    query: ''
+  }
+};

@@ -1,1 +1,10 @@
-ewogICJkZXZpY2VPcmllbnRhdGlvbiI6ICJwb3J0cmFpdCIsCiAgInNob3dTdGF0dXNCYXIiOiBmYWxzZSwKICAibmV0d29ya1RpbWVvdXQiOiB7CiAgICAicmVxdWVzdCI6IDUwMDAsCiAgICAiY29ubmVjdFNvY2tldCI6IDUwMDAsCiAgICAidXBsb2FkRmlsZSI6IDUwMDAsCiAgICAiZG93bmxvYWRGaWxlIjogNTAwMAogIH0KfQo=
+{
+  "deviceOrientation": "portrait",
+  "showStatusBar": false,
+  "networkTimeout": {
+    "request": 5000,
+    "connectSocket": 5000,
+    "uploadFile": 5000,
+    "downloadFile": 5000
+  }
+}

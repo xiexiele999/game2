@@ -1,1 +1,82 @@
-LyoqCiAqIGpzL2dhbWUvcmFuay5qcyDigJQg5Y2V5py654mI5pys5py65oiQ57up6Z2i5p2/CiAqIOS7heWxleekuuacrOacuuWOhuWPsuacgOmrmOWIhu+8jOS4jeS9v+eUqOS6keerr+aJmOeuoeOAgeW8gOaUvuaVsOaNruWfn+aIluW+ruS/oeWlveWPi+WFs+ezu+aVsOaNruOAggogKi8KdmFyIGNvcmUgPSByZXF1aXJlKCcuLi9jb3JlL2NvbmZpZy5qcycpOwp2YXIgQyA9IGNvcmUuQzsKdmFyIEZPTlQgPSBjb3JlLkZPTlQ7CnZhciBOVU1fRk9OVCA9IGNvcmUuTlVNX0ZPTlQ7Cgp2YXIgUkFOS19XID0gNDAwOwp2YXIgUkFOS19IID0gNDQwOwp2YXIgdmlzaWJsZSA9IGZhbHNlOwp2YXIgbG9jYWxCZXN0ID0gMDsKCmZ1bmN0aW9uIGluaXQoYmVzdCkgewogIGxvY2FsQmVzdCA9IGJlc3QgfHwgMDsKfQoKZnVuY3Rpb24gdXBsb2FkU2NvcmUoc2NvcmUpIHsKICBpZiAoc2NvcmUgPiBsb2NhbEJlc3QpIGxvY2FsQmVzdCA9IHNjb3JlOwp9CgpmdW5jdGlvbiBvcGVuKCkgewogIHZpc2libGUgPSB0cnVlOwp9CgpmdW5jdGlvbiBjbG9zZSgpIHsKICB2aXNpYmxlID0gZmFsc2U7Cn0KCmZ1bmN0aW9uIGlzVmlzaWJsZSgpIHsgcmV0dXJuIHZpc2libGU7IH0KZnVuY3Rpb24gaXNBdmFpbGFibGUoKSB7IHJldHVybiB0cnVlOyB9CmZ1bmN0aW9uIGdldExvY2FsQmVzdCgpIHsgcmV0dXJuIGxvY2FsQmVzdDsgfQpmdW5jdGlvbiBnZXRTaXplKCkgeyByZXR1cm4gW1JBTktfVywgUkFOS19IXTsgfQoKLyoqIOe7mOWItuacrOacuuaIkOe7qeWNoeeJh++8jOWujOWFqOeUseS4u+WfnyBDYW52YXMg5a6M5oiQICovCmZ1bmN0aW9uIGRyYXdUbyhjdHgsIHgsIHkpIHsKICBpZiAoIXZpc2libGUpIHJldHVybjsKICBjdHguc2F2ZSgpOwogIGN0eC5maWxsU3R5bGUgPSAnIzBiMGExZic7CiAgY3R4LmZpbGxSZWN0KHgsIHksIFJBTktfVywgUkFOS19IKTsKICBjdHgudGV4dEFsaWduID0gJ2NlbnRlcic7CiAgY3R4LnRleHRCYXNlbGluZSA9ICdtaWRkbGUnOwogIGN0eC5mb250ID0gJ2JvbGQgMjJweCAnICsgRk9OVDsKICBjdHguZmlsbFN0eWxlID0gQy5saWdodEdvbGQ7CiAgY3R4LmZpbGxUZXh0KCfinKYg5pys5py656aP5qacIOKcpicsIHggKyBSQU5LX1cgLyAyLCB5ICsgNjIpOwogIGN0eC5mb250ID0gJzEzcHggJyArIEZPTlQ7CiAgY3R4LmZpbGxTdHlsZSA9IEMubXV0ZWQ7CiAgY3R4LmZpbGxUZXh0KCfmiJDnu6nku4Xkv53lrZjlnKjmnKzmnLrvvIzkuI3ogZTnvZHjgIHkuI3kuIrkvKAnLCB4ICsgUkFOS19XIC8gMiwgeSArIDEwNCk7CgogIGN0eC5maWxsU3R5bGUgPSAncmdiYSgyNDUsMTk3LDY2LC4xMCknOwogIGN0eC5zdHJva2VTdHlsZSA9ICdyZ2JhKDI0NSwxOTcsNjYsLjU1KSc7CiAgY3R4LmxpbmVXaWR0aCA9IDEuNTsKICBjdHguZmlsbFJlY3QoeCArIDQ4LCB5ICsgMTQ4LCBSQU5LX1cgLSA5NiwgMTI2KTsKICBjdHguc3Ryb2tlUmVjdCh4ICsgNDgsIHkgKyAxNDgsIFJBTktfVyAtIDk2LCAxMjYpOwoKICBjdHguZm9udCA9ICcxM3B4ICcgKyBGT05UOwogIGN0eC5maWxsU3R5bGUgPSBDLmxpZ2h0R29sZDsKICBjdHguZmlsbFRleHQoJ+WOhuWPsuacgOmrmOWIhicsIHggKyBSQU5LX1cgLyAyLCB5ICsgMTc4KTsKICBjdHguZm9udCA9ICdib2xkIDQ4cHggJyArIE5VTV9GT05UOwogIGN0eC5maWxsU3R5bGUgPSAnI2ZmZjRlMCc7CiAgY3R4LmZpbGxUZXh0KFN0cmluZyhNYXRoLmZsb29yKGxvY2FsQmVzdCkpLCB4ICsgUkFOS19XIC8gMiwgeSArIDIyOCk7CgogIGN0eC5mb250ID0gJzEycHggJyArIEZPTlQ7CiAgY3R4LmZpbGxTdHlsZSA9IEMuY3JlYW07CiAgY3R4LmZpbGxUZXh0KCfmi5bliqjotbDkvY3vvIzku6Xph5HpkojngrnljJbnpo/ooovjgIHov47lj5bnpo/nj6AnLCB4ICsgUkFOS19XIC8gMiwgeSArIDMyMik7CiAgY3R4LmZpbGxTdHlsZSA9IEMubXV0ZWQ7CiAgY3R4LmZpbGxUZXh0KCfkuI3mlq3nsr7ov5vlhbXosLHvvIzliLfmlrDoh6rlt7HnmoTmnIDkvbPnuqrlvZUnLCB4ICsgUkFOS19XIC8gMiwgeSArIDM1Nik7CiAgY3R4LnJlc3RvcmUoKTsKfQoKbW9kdWxlLmV4cG9ydHMgPSB7CiAgaW5pdDogaW5pdCwKICB1cGxvYWRTY29yZTogdXBsb2FkU2NvcmUsCiAgb3Blbjogb3BlbiwKICBjbG9zZTogY2xvc2UsCiAgaXNWaXNpYmxlOiBpc1Zpc2libGUsCiAgaXNBdmFpbGFibGU6IGlzQXZhaWxhYmxlLAogIGdldExvY2FsQmVzdDogZ2V0TG9jYWxCZXN0LAogIGdldFNpemU6IGdldFNpemUsCiAgZHJhd1RvOiBkcmF3VG8KfTsK
+/**
+ * js/game/rank.js — 单机版本机成绩面板
+ * 仅展示本机历史最高分，不使用云端托管、开放数据域或微信好友关系数据。
+ */
+var core = require('../core/config.js');
+var C = core.C;
+var FONT = core.FONT;
+var NUM_FONT = core.NUM_FONT;
+
+var RANK_W = 400;
+var RANK_H = 440;
+var visible = false;
+var localBest = 0;
+
+function init(best) {
+  localBest = best || 0;
+}
+
+function uploadScore(score) {
+  if (score > localBest) localBest = score;
+}
+
+function open() {
+  visible = true;
+}
+
+function close() {
+  visible = false;
+}
+
+function isVisible() { return visible; }
+function isAvailable() { return true; }
+function getLocalBest() { return localBest; }
+function getSize() { return [RANK_W, RANK_H]; }
+
+/** 绘制本机成绩卡片，完全由主域 Canvas 完成 */
+function drawTo(ctx, x, y) {
+  if (!visible) return;
+  ctx.save();
+  ctx.fillStyle = '#0b0a1f';
+  ctx.fillRect(x, y, RANK_W, RANK_H);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = 'bold 22px ' + FONT;
+  ctx.fillStyle = C.lightGold;
+  ctx.fillText('✦ 本机福榜 ✦', x + RANK_W / 2, y + 62);
+  ctx.font = '13px ' + FONT;
+  ctx.fillStyle = C.muted;
+  ctx.fillText('成绩仅保存在本机，不联网、不上传', x + RANK_W / 2, y + 104);
+
+  ctx.fillStyle = 'rgba(245,197,66,.10)';
+  ctx.strokeStyle = 'rgba(245,197,66,.55)';
+  ctx.lineWidth = 1.5;
+  ctx.fillRect(x + 48, y + 148, RANK_W - 96, 126);
+  ctx.strokeRect(x + 48, y + 148, RANK_W - 96, 126);
+
+  ctx.font = '13px ' + FONT;
+  ctx.fillStyle = C.lightGold;
+  ctx.fillText('历史最高分', x + RANK_W / 2, y + 178);
+  ctx.font = 'bold 48px ' + NUM_FONT;
+  ctx.fillStyle = '#fff4e0';
+  ctx.fillText(String(Math.floor(localBest)), x + RANK_W / 2, y + 228);
+
+  ctx.font = '12px ' + FONT;
+  ctx.fillStyle = C.cream;
+  ctx.fillText('拖动走位，以金针点化福袋、迎取福珠', x + RANK_W / 2, y + 322);
+  ctx.fillStyle = C.muted;
+  ctx.fillText('不断精进兵谱，刷新自己的最佳纪录', x + RANK_W / 2, y + 356);
+  ctx.restore();
+}
+
+module.exports = {
+  init: init,
+  uploadScore: uploadScore,
+  open: open,
+  close: close,
+  isVisible: isVisible,
+  isAvailable: isAvailable,
+  getLocalBest: getLocalBest,
+  getSize: getSize,
+  drawTo: drawTo
+};
