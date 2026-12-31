@@ -20,7 +20,8 @@ var sys = platform.getSystemInfo();
 var screenW = sys.windowWidth || 375;
 var screenH = sys.windowHeight || 667;
 // 高分屏：按设备像素比放大画布真实像素，文字与描边在手机上才不会发糊
-var dpr = Math.min(3, Math.max(1, sys.pixelRatio || sys.devicePixelRatio || 1));
+// 上限 2：Boss 关逐帧叠加多层全屏渐变，3x 在中低端机易造成 GPU 过载与帧循环停摆
+var dpr = Math.min(2, Math.max(1, sys.pixelRatio || sys.devicePixelRatio || 1));
 var canvas = platform.createCanvas();
 var ctx = null;
 if (canvas) {
@@ -57,6 +58,7 @@ var lastWeapon = null, uidSeq = 0;
 
 var activeTouchId = null, dragX = null, dragY = null, autoFire = false;
 var running = false, rafId = null, lastTs = 0;
+var lastFrameAt = 0, frameErrors = 0, consecutiveErrors = 0, watchdogId = null;
 
 function px(v) { return Math.round(v); }
 function toDesignX(clientX) { return (clientX - offsetX) / scale; }
@@ -905,26 +907,67 @@ function draw() {
   ctx.restore();
 }
 
+function logFrameError(phase, e) {
+  frameErrors++;
+  consecutiveErrors++;
+  if (frameErrors <= 5 || frameErrors % 60 === 0) {
+    console.error('[game] ' + phase + ' error #' + frameErrors + ':',
+      e && (e.stack || e.message) ? (e.stack || e.message) : e);
+  }
+  // 连续多帧异常通常是某个瞬时实体/Boss 状态损坏，保守清场避免永久卡死
+  if (consecutiveErrors >= 20) {
+    consecutiveErrors = 0;
+    bullets = []; ebullets = []; particles = []; pops = [];
+    if (boss) {
+      boss = null;
+      bossPending = false;
+      audio.setBossMode(false);
+    }
+    restFrames = 0;
+    sheep.inv = Math.max(sheep.inv, cfg.INVINCIBLE_FRAMES);
+    if (state === 'play') banner('福气续行', C.lightGold);
+  }
+}
+
 function loop(ts) {
   if (!running) return;
+  lastFrameAt = Date.now();
   var dt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 1 / 60;
   lastTs = ts;
-  update(dt);
-  draw();
+  // 逐段异常隔离：单帧出错不能中断 rAF 调度，否则画面与触控永久停摆
+  try { update(dt); } catch (eu) { logFrameError('update', eu); }
+  try { draw(); } catch (ed) { logFrameError('draw', ed); }
   rafId = platform.onFrame(loop);
+}
+
+/** 帧心跳看门狗：部分机型切后台/音频中断后 rAF 不再回调，超时后主动重新调度 */
+function startWatchdog() {
+  if (watchdogId !== null) return;
+  watchdogId = setInterval(function () {
+    if (!running) return;
+    if (!lastFrameAt || Date.now() - lastFrameAt > 1800) {
+      console.warn('[game] frame stall detected, restarting loop');
+      lastTs = 0;
+      if (rafId !== null) { platform.cancelFrame(rafId); rafId = null; }
+      rafId = platform.onFrame(loop);
+    }
+  }, 1000);
 }
 
 function startLoop() {
   if (running) return;
   running = true;
   lastTs = 0;
+  lastFrameAt = Date.now();
   if (rafId !== null) { platform.cancelFrame(rafId); rafId = null; }
   rafId = platform.onFrame(loop);
+  startWatchdog();
 }
 
 function stopLoop() {
   running = false;
   if (rafId !== null) { platform.cancelFrame(rafId); rafId = null; }
+  if (watchdogId !== null) { clearInterval(watchdogId); watchdogId = null; }
 }
 
 /** 游戏入口，由 game.js 调用 */
@@ -980,6 +1023,7 @@ module.exports = {
       adReady: ads.canShowReward(),
       adShowing: ads.isShowing(),
       previewMode: ads.isPreviewMode(),
+      dpr: dpr, frameErrors: frameErrors, lastFrameAt: lastFrameAt,
       canvasSize: [screenW, screenH], scale: scale,
       offset: [offsetX, offsetY]
     };
