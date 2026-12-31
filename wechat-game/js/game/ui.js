@@ -407,7 +407,7 @@ function drawComplianceDialog(ctx, kind) {
   ctx.fillRect(0, 0, W, H);
   drawPanel(ctx, 32, 62, 416, 532);
   var isAge = kind === 'age';
-  text(ctx, isAge ? '适龄提示 · 8+' : '用户隐私保护指引与防沉迷说明',
+  text(ctx, isAge ? '适龄提示' : '用户隐私保护指引与防沉迷说明',
     W / 2, 106, 20, C.lightGold, 'center', FONT, true);
 
   if (isAge) {
@@ -431,12 +431,12 @@ function drawComplianceDialog(ctx, kind) {
       if (ageLines[i][0]) text(ctx, ageLines[i][0], 52, ay, 12, C.lightGold, 'left', FONT, true);
       text(ctx, ageLines[i][1], 124, ay, 12, C.cream, 'left');
     }
-    // 《健康游戏忠告》48 字标准全文：与启动页同屏内容、备案文字严格一致
-    text(ctx, '《健康游戏忠告》', W / 2, 474, 12, C.lightGold, 'center', FONT, true);
+    // 《健康游戏忠告》48 字标准全文：14px 与启动页同字号，保证备案截图清晰可读
+    text(ctx, '《健康游戏忠告》', W / 2, 470, 12, C.lightGold, 'center', FONT, true);
     text(ctx, '抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。',
-      W / 2, 494, 12, '#fff8ec');
+      W / 2, 492, 14, '#fff8ec');
     text(ctx, '适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。',
-      W / 2, 512, 12, '#fff8ec');
+      W / 2, 514, 14, '#fff8ec');
   } else {
     var privLines = [
       ['收集信息：', '仅本机最高分、关卡进度'],
